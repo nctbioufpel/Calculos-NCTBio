@@ -1152,3 +1152,10 @@ b small.raw { padding-left: 0 !important; display: inline !important; grid-colum
 .plate-wells.f96 .well.l4 { font-size: 5.6px; }
 .mw.l3 { font-size: 7px; letter-spacing: -.03em; }
 .mw.l4 { font-size: 6px; letter-spacing: -.05em; }
+
+/* edição de registro no histórico */
+.hrec-actions { gap: 8px; }
+.btn-clear.sm { padding: 7px 12px; font-size: 10px; }
+.he-form { background: #fbfaf6; border: 1px solid var(--card-border); border-radius: 3px; padding: 12px; margin-top: 12px; }
+.he-names { margin-top: 10px; }
+.he-form .lf-actions { margin-top: 12px; }

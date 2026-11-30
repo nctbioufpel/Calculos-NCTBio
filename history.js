@@ -56,6 +56,10 @@
     if (!H().supported()) { toast("A planilha ainda não tem a aba Histórico. Atualize o código (Code.gs) e faça uma nova versão da implantação.", true); return false; }
     return H().add(rec);
   }
+  function updRec(id, patch) {
+    if (!ONLINE()) { const l = loadLocal(); const r = l.find((x) => x.id === id); if (r) Object.assign(r, patch); storeLocal(l); return true; }
+    return H().update(id, patch);
+  }
   function delRec(id) {
     if (!ONLINE()) { storeLocal(loadLocal().filter((x) => x.id !== id)); return true; }
     return H().del(id);
@@ -246,6 +250,37 @@
       ${Array.from({ length: m.R }, (_, r) => `<span class="ml">${"ABCDEFGH"[r]}</span>` + cells.split("</span>").slice(r * m.C, r * m.C + m.C).map((x) => x + "</span>").join("")).join("")}</div>
       <div class="hmap-leg">${cols.join("")}</div></div>`;
   }
+  /* ---------- edição de registro ---------- */
+  let editing = null, pendingEdit = null;
+  function editForm(r) {
+    const B = window.Bank;
+    const lines = B ? B.lines().map((l) => l.nome) : [], people = B ? B.people().filter((p) => p.tipo !== "FORNECEDOR").map((p) => p.nome) : [];
+    const opts = (list, cur) => `<option value="">— não informar —</option>` + [...new Set([...list, ...(cur ? [cur] : [])])].map((o) => `<option${o === cur ? " selected" : ""}>${esc(o)}</option>`).join("");
+    let names = "";
+    if (r.map) {
+      const cols = [...new Set(r.map.wells.filter((w) => w.t === "cell").map((w) => w.c))].sort((a, b) => a - b);
+      names = cols.length ? `<div class="he-names"><span class="pm-label">Nomes das amostras (por coluna)</span><div class="nm-grid">${cols.map((c) => {
+        const w = r.map.wells.find((x) => x.t === "cell" && x.c === c);
+        return `<label class="nm-item"><span class="nm-col">Col. ${c}${w.g ? " · " + esc(w.g) : ""}</span><input data-hename="${c}" value="${esc(w.s || "")}" placeholder="Ex.: Amostra 1" /></label>`;
+      }).join("")}</div></div>` : "";
+    }
+    return `<form class="he-form" data-heform="${r.id}" autocomplete="off">
+      <div class="ef-title">Editar registro</div>
+      <div class="lf-grid hs-grid">
+        <label class="lf-field"><span>Linhagem</span><select name="lin">${opts(lines, r.lin)}</select></label>
+        <label class="lf-field"><span>Pesquisador solicitante</span><select name="pes">${opts(people, r.pes)}</select></label>
+        <label class="lf-field"><span>Data</span><input name="data" type="date" value="${esc(r.data)}" /></label>
+        <label class="lf-field"><span>Passagem</span><input name="pass" inputmode="numeric" value="${esc(r.pass)}" /></label>
+        <label class="lf-field hs-wide"><span>Observação</span><input name="obs" value="${esc(r.obs)}" /></label>
+      </div>
+      ${names}
+      <div class="lf-actions"><button type="submit" class="btn-primary">Salvar alterações</button><button type="button" class="btn-clear" data-hecancel>Cancelar</button></div>
+    </form>`;
+  }
+  if (window.Auth) window.Auth.onChange((m) => {
+    if (m === "edit" && pendingEdit) { editing = pendingEdit; open.add(pendingEdit); pendingEdit = null; render(); }
+    else if (m !== "edit") { pendingEdit = null; if (editing) { editing = null; render(); } }
+  });
   function renderNote() {
     const note = $("#hNote");
     if (!note) return;
@@ -287,7 +322,11 @@
         <div class="hrec-body">
           ${r.map ? mapHtml(r.map) : ""}
           <dl>${r.details.map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
-          <div class="hrec-actions"><button type="button" class="btn-danger sm" data-hdel="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Excluir registro</button></div>
+          ${editing === r.id ? editForm(r) : ""}
+          <div class="hrec-actions">
+            <button type="button" class="btn-clear sm" data-hedit="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>${editing === r.id ? "Fechar edição" : "Editar registro"}</button>
+            <button type="button" class="btn-danger sm" data-hdel="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Excluir registro</button>
+          </div>
         </div>` : ""}
       </article>`;
     }).join("") : `<p class="empty">${all.length ? "Nenhum registro encontrado." : "Nenhum registro salvo ainda. Use “Salvar no histórico” nas telas de cálculo."}</p>`;
@@ -300,6 +339,13 @@
   });
   $("#hSearch").addEventListener("input", render);
   $("#hList").addEventListener("click", (e) => {
+    const ed = e.target.closest("[data-hedit]");
+    if (ed) {
+      const id = ed.dataset.hedit;
+      if (!canEdit()) { pendingEdit = id; if (window.Auth) window.Auth.ask(); return; }
+      editing = editing === id ? null : id; render(); return;
+    }
+    if (e.target.closest("[data-hecancel]")) { editing = null; render(); return; }
     const d = e.target.closest("[data-hdel]");
     if (d) {
       if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
@@ -311,6 +357,22 @@
     }
     const h = e.target.closest("[data-hopen]");
     if (h) { const id = h.dataset.hopen; open.has(id) ? open.delete(id) : open.add(id); render(); }
+  });
+  $("#hList").addEventListener("submit", (e) => {
+    const f = e.target.closest("[data-heform]");
+    if (!f) return;
+    e.preventDefault();
+    if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
+    const id = f.dataset.heform;
+    const r = load().find((x) => x.id === id);
+    if (!r) return;
+    const el = f.elements;
+    const patch = { lin: el.lin.value, pes: el.pes.value, data: el.data.value || r.data, pass: el.pass.value.replace(/\D/g, "").slice(0, 3), obs: el.obs.value.trim(), editadoEm: new Date().toISOString() };
+    if (r.map) {
+      const nm = {}; $$("[data-hename]", f).forEach((i) => (nm[+i.dataset.hename] = i.value.trim()));
+      patch.map = { ...r.map, wells: r.map.wells.map((w) => (w.t === "cell" && w.c in nm ? { ...w, s: nm[w.c] } : w)) };
+    }
+    if (updRec(id, patch)) { editing = null; render(); toast("Registro atualizado."); }
   });
   $("#hList").addEventListener("keydown", (e) => {
     const h = e.target.closest("[data-hopen]");
@@ -330,6 +392,14 @@
   document.addEventListener("viewchange", (e) => {
     if (e.detail === "hist" || e.detail === "home") render();
     if (["count", "viab", "sub"].includes(e.detail)) fillWho();
+  });
+  // "Limpar campos" também limpa linhagem e pesquisador da tela
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-clear], [data-clear-sub]");
+    if (!b) return;
+    const k = b.hasAttribute("data-clear-sub") ? "sub" : b.dataset.clear;
+    const row = $(`.who-row[data-who="${k}"]`);
+    if (row) $$("select", row).forEach((s) => (s.value = ""));
   });
   document.addEventListener("bankdata", () => setTimeout(render, 0));
   render();

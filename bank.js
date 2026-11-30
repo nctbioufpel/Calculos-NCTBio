@@ -1338,6 +1338,7 @@
       list: () => (db.historico || []).slice(),
       add(rec) { if (blocked()) return false; if (!(ONLINE && ready)) return false; db.historico = [rec, ...(db.historico || [])]; save(); return true; },
       addMany(recs) { if (blocked()) return false; const ids = new Set((db.historico || []).map((r) => r.id)); db.historico = [...recs.filter((r) => !ids.has(r.id)), ...(db.historico || [])]; save(); return true; },
+      update(id, patch) { if (blocked()) return false; const r = (db.historico || []).find((x) => x.id === id); if (!r) return false; Object.assign(r, patch); save(); return true; },
       del(id) { if (blocked()) return false; db.historico = (db.historico || []).filter((r) => r.id !== id); save(); return true; },
     },
     canEdit,
