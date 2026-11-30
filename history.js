@@ -226,8 +226,9 @@
     const lab = { ctl: "Controle", pbs: "PBS", blank: "Blank", empty: "Vazio" };
     const cells = m.wells.map((w) => {
       const tip = w.t === "cell" ? `${w.id} · ${w.s || "Amostra"}${w.g ? " · densidade " + w.g : ""}` : `${w.id} · ${lab[w.t]}`;
-      const ab = w.t === "cell" ? (w.s ? (w.s.match(/\d+/) || [w.s[0]])[0] : "") : w.t === "ctl" ? "CC" : w.t === "blank" ? "B" : "";
-      return `<span class="mw t-${w.t}" title="${esc(tip)}"${w.t === "cell" || w.t === "ctl" ? ` style="--c:${COL[w.g] || "#cfe6c8"}"` : ""}>${esc(ab)}</span>`;
+      const sn = (n) => { n = String(n || "").trim(); const m = n.match(/^(amostra|amost\.?|am)\s*(\d+)$/i); return m ? m[2] : n.replace(/\s+/g, "").slice(0, 4); };
+      const ab = w.t === "cell" ? sn(w.s) : w.t === "ctl" ? "CC" : w.t === "blank" ? "B" : "";
+      return `<span class="mw t-${w.t}${ab.length >= 4 ? " l4" : ab.length === 3 ? " l3" : ""}" title="${esc(tip)}"${w.t === "cell" || w.t === "ctl" ? ` style="--c:${COL[w.g] || "#cfe6c8"}"` : ""}>${esc(ab)}</span>`;
     }).join("");
     // legenda por coluna
     const cols = [];

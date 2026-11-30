@@ -1144,3 +1144,11 @@ b small.raw { padding-left: 0 !important; display: inline !important; grid-colum
 .plate-wells.f96 .well { font-size: 7.5px; }
 .plate-wells .well.ctl { color: #e8f2e4; }
 .plate-wells .well.blank { color: #7a4a1c; }
+
+/* nomes de amostra mais longos dentro do poço */
+.plate-wells .well.l3 { font-size: .82em; letter-spacing: -.03em; }
+.plate-wells .well.l4 { font-size: .7em; letter-spacing: -.05em; }
+.plate-wells.f96 .well.l3 { font-size: 6.5px; }
+.plate-wells.f96 .well.l4 { font-size: 5.6px; }
+.mw.l3 { font-size: 7px; letter-spacing: -.03em; }
+.mw.l4 { font-size: 6px; letter-spacing: -.05em; }

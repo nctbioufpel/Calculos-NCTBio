@@ -150,16 +150,15 @@
     box.style.gridTemplateColumns = `14px repeat(${C}, 1fr)`;
     box.className = "plate-wells f" + f;
     const abbr = (c, g) => {
-      const n = (colNames[c + 1] || "").trim();
-      if (n) { const d = n.match(/\d+/); return d ? d[0] : n.slice(0, 2); }
-      return multi && g ? g.key : "";
+      const n = shortName(colNames[c + 1]);
+      return n || (multi && g ? g.key : "");
     };
     let html = `<span></span>` + Array.from({ length: C }, (_, c) => `<span class="pl-lab">${c + 1}</span>`).join("");
     for (let i = 0; i < R * C; i++) {
       const r = Math.floor(i / C), c = i % C;
       if (c === 0) html += `<span class="pl-lab">${"ABCDEFGH"[r]}</span>`;
       const m = res.map[i], g = m && m.g;
-      if (m) html += `<span class="well on${m.ctl ? " ctl" : ""}"${g.color ? ` style="--c:${g.color}"` : ""}>${m.ctl ? "CC" : abbr(c, g)}</span>`;
+      if (m) { const lb = m.ctl ? "CC" : abbr(c, g); html += `<span class="well on${m.ctl ? " ctl" : ""}${lenCls(lb)}"${g.color ? ` style="--c:${g.color}"` : ""} title="${"ABCDEFGH"[r]}${c + 1}${m.ctl ? " · Controle" : colNames[c + 1] ? " · " + colNames[c + 1].replace(/"/g, "") : ""}">${lb.replace(/</g, "&lt;")}</span>`; }
       else if (isPbs(f, r, c)) html += `<span class="well pbs"></span>`;
       else if (isBlank(f, r, c)) html += `<span class="well blank">B</span>`;
       else html += `<span class="well"></span>`;
@@ -253,6 +252,10 @@
   });
 
   // "Limpar campos" também volta a placa ao padrão
+  // legenda curta do poço: "Amostra 3" → "3"; outros nomes aparecem como escritos (até 4 caracteres)
+  const shortName = (n) => { n = String(n || "").trim(); if (!n) return ""; const m = n.match(/^(amostra|amost\.?|am)\s*(\d+)$/i); return m ? m[2] : n.replace(/\s+/g, "").slice(0, 4); };
+  const lenCls = (t) => (t.length >= 4 ? " l4" : t.length === 3 ? " l3" : "");
+
   /* ---------- nomes das amostras (por coluna) ---------- */
   let lastMap = null;
   const colNames = {};          // nº da coluna -> "Amostra 1"
