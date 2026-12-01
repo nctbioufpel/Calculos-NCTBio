@@ -252,18 +252,65 @@
   }
   /* ---------- edição de registro ---------- */
   let editing = null, pendingEdit = null;
+  /* ---------- editor do mapa da placa (dentro de "Editar registro") ---------- */
+  const FMT = { 6: [2, 3], 12: [3, 4], 24: [4, 6], 48: [6, 8], 96: [8, 12] };
+  const ECOL = { A: "#cfe6c8", B: "#9cc3ec", C: "#f0c987", D: "#d5b3f0", E: "#8fd9d2", F: "#f2a7bd", G: "#d8e08a", H: "#e3e3e3" };
+  let emap = null, emapId = null, etool = "cell", ename = "", eg = "", epaint = false;
+  const blankMap = (f) => { const [R, C] = FMT[f]; const wells = []; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) wells.push({ id: "ABCDEFGH"[r] + (c + 1), t: "empty" }); return { f, R, C, wells }; };
+  function wellLabel(w) {
+    if (w.t === "ctl") return "CC";
+    if (w.t === "blank") return "B";
+    if (w.t !== "cell") return "";
+    const n = String(w.s || "").trim(); const m = n.match(/^(amostra|amost\.?|am)\s*(\d+)$/i);
+    return m ? m[2] : n.replace(/\s+/g, "").slice(0, 4);
+  }
+  function wellHtml(w, i) {
+    const lb = wellLabel(w);
+    const st = w.t === "cell" || w.t === "ctl" ? ` style="--c:${ECOL[w.g] || "#cfe6c8"}"` : "";
+    return `<button type="button" class="mw ew t-${w.t}${lb.length >= 4 ? " l4" : lb.length === 3 ? " l3" : ""}" data-ew="${i}"${st} title="${w.id}${w.t === "cell" ? " · " + esc(w.s || "Amostra") : ""}">${esc(lb)}</button>`;
+  }
+  function mapEditor() {
+    if (!emap) {
+      return `<p class="he-nomap">Este registro não tem mapa da placa. Escolha o formato para criar um:</p>
+        <div class="seg sm">${[6, 12, 24, 48, 96].map((f) => `<button type="button" data-emnew="${f}">${f} poços</button>`).join("")}</div>`;
+    }
+    const gs = [...new Set(emap.wells.filter((w) => w.g).map((w) => w.g))].sort();
+    const cnt = (t) => emap.wells.filter((w) => w.t === t).length;
+    return `
+      <div class="em-tools">
+        <span class="pm-label">Marcar poços como:</span>
+        <div class="seg sm" id="emTools">
+          ${[["cell", "Amostra"], ["ctl", "Controle"], ["blank", "Blank"], ["pbs", "PBS"], ["empty", "Vazio"]].map(([k, l]) => `<button type="button" class="${etool === k ? "on" : ""}" data-etool="${k}"><i class="sw sw-${k}"></i>${l}</button>`).join("")}
+        </div>
+      </div>
+      <div class="em-opts">
+        <label class="lf-field"><span>Nome da amostra (para os poços marcados como Amostra)</span><input id="emName" value="${esc(ename)}" placeholder="Ex.: 3M3M" /></label>
+        <label class="lf-field"><span>Densidade</span><select id="emG"><option value="">—</option>${[...new Set([...gs, "A", "B", "C", "D"])].map((g) => `<option${g === eg ? " selected" : ""}>${g}</option>`).join("")}</select></label>
+      </div>
+      <div class="hmap-grid em-grid" style="--cols:${emap.C}"><span></span>${Array.from({ length: emap.C }, (_, i) => `<span class="ml">${i + 1}</span>`).join("")}
+        ${Array.from({ length: emap.R }, (_, r) => `<span class="ml">${"ABCDEFGH"[r]}</span>` + emap.wells.slice(r * emap.C, r * emap.C + emap.C).map((w, k) => wellHtml(w, r * emap.C + k)).join("")).join("")}
+      </div>
+      <small class="em-sum">Clique ou arraste sobre os poços. ${cnt("cell")} amostra · ${cnt("ctl")} controle · ${cnt("blank")} blank · ${cnt("pbs")} PBS · ${cnt("empty")} vazios ·
+        <button type="button" class="link-btn" data-emfmt>trocar formato</button></small>`;
+  }
+  function paintWell(i) {
+    const w = emap.wells[i];
+    const c = +w.id.slice(1);
+    if (etool === "cell") Object.assign(w, { t: "cell", c, s: ename.trim(), g: eg });
+    else if (etool === "ctl") { w.t = "ctl"; w.g = eg || w.g || ""; delete w.s; delete w.c; }
+    else { w.t = etool; delete w.s; delete w.c; delete w.g; }
+    const el = document.querySelector(`[data-ew="${i}"]`);
+    if (el) el.outerHTML = wellHtml(w, i);
+  }
+  const refreshEditor = () => { const box = $("#heMap"); if (box) box.innerHTML = mapEditor(); };
+
   function editForm(r) {
     const B = window.Bank;
     const lines = B ? B.lines().map((l) => l.nome) : [], people = B ? B.people().filter((p) => p.tipo !== "FORNECEDOR").map((p) => p.nome) : [];
     const opts = (list, cur) => `<option value="">— não informar —</option>` + [...new Set([...list, ...(cur ? [cur] : [])])].map((o) => `<option${o === cur ? " selected" : ""}>${esc(o)}</option>`).join("");
-    let names = "";
-    if (r.map) {
-      const cols = [...new Set(r.map.wells.filter((w) => w.t === "cell").map((w) => w.c))].sort((a, b) => a - b);
-      names = cols.length ? `<div class="he-names"><span class="pm-label">Nomes das amostras (por coluna)</span><div class="nm-grid">${cols.map((c) => {
-        const w = r.map.wells.find((x) => x.t === "cell" && x.c === c);
-        return `<label class="nm-item"><span class="nm-col">Col. ${c}${w.g ? " · " + esc(w.g) : ""}</span><input data-hename="${c}" value="${esc(w.s || "")}" placeholder="Ex.: Amostra 1" /></label>`;
-      }).join("")}</div></div>` : "";
-    }
+    if (!emap || emapId !== r.id) { emapId = r.id; emap = r.map ? JSON.parse(JSON.stringify(r.map)) : null; }
+    const isPlate = r.type === "plate";
+    const names = isPlate ? `<div class="he-names"><span class="pm-label">Mapa da placa</span><div id="heMap">${mapEditor()}</div></div>` : "";
     return `<form class="he-form" data-heform="${r.id}" autocomplete="off">
       <div class="ef-title">Editar registro</div>
       <div class="lf-grid hs-grid">
@@ -349,9 +396,16 @@
     if (ed) {
       const id = ed.dataset.hedit;
       if (!canEdit()) { pendingEdit = id; if (window.Auth) window.Auth.ask(); return; }
-      editing = editing === id ? null : id; render(); return;
+      editing = editing === id ? null : id; emap = null; emapId = null; render(); return;
     }
-    if (e.target.closest("[data-hecancel]")) { editing = null; render(); return; }
+    if (e.target.closest("[data-hecancel]")) { editing = null; emap = null; emapId = null; render(); return; }
+    const tl = e.target.closest("[data-etool]"); if (tl) { etool = tl.dataset.etool; refreshEditor(); return; }
+    const nw = e.target.closest("[data-emnew]"); if (nw) { emap = blankMap(+nw.dataset.emnew); refreshEditor(); return; }
+    if (e.target.closest("[data-emfmt]")) {
+      const f = prompt("Novo formato da placa (6, 12, 24, 48 ou 96 poços). As marcações atuais serão apagadas.", emap ? emap.f : 96);
+      if (f && FMT[+f]) { emap = blankMap(+f); refreshEditor(); }
+      return;
+    }
     const d = e.target.closest("[data-hdel]");
     if (d) {
       if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
@@ -364,6 +418,20 @@
     const h = e.target.closest("[data-hopen]");
     if (h) { const id = h.dataset.hopen; open.has(id) ? open.delete(id) : open.add(id); render(); }
   });
+  $("#hList").addEventListener("pointerdown", (e) => {
+    const tl = e.target.closest("[data-etool]");
+    if (tl) { e.preventDefault(); etool = tl.dataset.etool; refreshEditor(); return; }
+    const w = e.target.closest("[data-ew]"); if (!w || !emap) return;
+    e.preventDefault(); epaint = true; paintWell(+w.dataset.ew);
+  });
+  $("#hList").addEventListener("pointerover", (e) => {
+    if (!epaint) return; const w = e.target.closest("[data-ew]"); if (w) paintWell(+w.dataset.ew);
+  });
+  document.addEventListener("pointerup", () => { if (epaint) { epaint = false; setTimeout(refreshEditor, 0); } });
+  $("#hList").addEventListener("input", (e) => {
+    if (e.target.id === "emName") ename = e.target.value;
+  });
+  $("#hList").addEventListener("change", (e) => { if (e.target.id === "emG") eg = e.target.value; });
   $("#hList").addEventListener("submit", (e) => {
     const f = e.target.closest("[data-heform]");
     if (!f) return;
@@ -377,11 +445,8 @@
     const dets = $$("[data-hedet]", f), sums = $$("[data-hesum]", f);
     if (dets.length) { patch.details = r.details.map((d) => d.slice()); dets.forEach((i) => (patch.details[+i.dataset.hedet][1] = i.value.trim())); }
     if (sums.length) { patch.summary = r.summary.map((d) => d.slice()); sums.forEach((i) => (patch.summary[+i.dataset.hesum][1] = i.value.trim())); }
-    if (r.map) {
-      const nm = {}; $$("[data-hename]", f).forEach((i) => (nm[+i.dataset.hename] = i.value.trim()));
-      patch.map = { ...r.map, wells: r.map.wells.map((w) => (w.t === "cell" && w.c in nm ? { ...w, s: nm[w.c] } : w)) };
-    }
-    if (updRec(id, patch)) { editing = null; render(); toast("Registro atualizado."); }
+    if (emap && emapId === id) patch.map = emap;
+    if (updRec(id, patch)) { editing = null; emap = null; emapId = null; render(); toast("Registro atualizado."); }
   });
   $("#hList").addEventListener("keydown", (e) => {
     const h = e.target.closest("[data-hopen]");
