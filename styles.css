@@ -1245,3 +1245,4 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .ag-in { min-width: 0; }
 .ag-ro { grid-template-columns: 14px repeat(var(--cols), minmax(0, 1fr)); min-width: calc(14px + var(--cols) * 40px); }
 .ag-ro .ag-in { min-width: 0; }
+.ag-in.ag-off, .abs-legend .lg.ag-off { background: repeating-linear-gradient(45deg, transparent 0 4px, #e9ece7 4px 5px); border: 1px dashed #d9ded7; }

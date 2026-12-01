@@ -75,11 +75,12 @@
         const i = r * C + c, w = wellType(i);
         const t = w ? w.t : "empty";
         const tip = w ? `${w.id} · ${t === "cell" ? (w.s || "Amostra") : { ctl: "Controle", blank: "Blank", pbs: "PBS", empty: "Vazio" }[t]}` : "";
+        if (t === "pbs") { vals[i] = ""; flag[i] = ""; h += `<span class="ag-in ag-off" title="${esc(w.id)} · PBS (não lido)"></span>`; continue; }
         h += `<input class="ag-in t-${t}${flag[i] ? " f-" + flag[i] : ""}" data-ai="${i}" value="${esc(vals[i])}" inputmode="decimal" style="${cellStyle(i)}" title="${esc(tip)}" />`;
       }
     }
     g.innerHTML = h + "</div>";
-    $("#absLegend").innerHTML = `<span><i class="lg t-cell"></i>Amostra</span><span><i class="lg t-ctl"></i>Controle</span><span><i class="lg t-blank"></i>Blank</span><span><i class="lg t-pbs"></i>PBS</span>
+    $("#absLegend").innerHTML = `<span><i class="lg t-cell"></i>Amostra</span><span><i class="lg t-ctl"></i>Controle</span><span><i class="lg t-blank"></i>Blank</span><span><i class="lg ag-off"></i>PBS (não lido)</span>
       <span><i class="lg f-ocr"></i>lido da foto</span><span><i class="lg f-low"></i>leitura duvidosa — confira</span><span><i class="lg f-bad"></i>valor inválido</span>`;
     status();
   }
@@ -89,7 +90,7 @@
     const filled = need.filter((i) => parseVal(vals[i]) !== null).length;
     const bad = vals.filter((v) => v !== "" && parseVal(v) === null).length;
     const low = flag.filter((f) => f === "low").length;
-    $$("#absGrid .ag-in").forEach((el) => el.classList.toggle("f-bad", el.value !== "" && parseVal(el.value) === null));
+    $$("#absGrid input.ag-in").forEach((el) => el.classList.toggle("f-bad", el.value !== "" && parseVal(el.value) === null));
     $("#absStatus").innerHTML = `${filled} de ${need.length} poços de amostra, controle e blank preenchidos` +
       (low ? ` · <b class="warn-t">${low} leituras duvidosas</b>` : "") + (bad ? ` · <b class="bad-t">${bad} valores inválidos</b>` : "");
   }
@@ -112,7 +113,10 @@
     if (j === null) return;
     if (e.key.startsWith("Arrow") && (e.key === "ArrowLeft" || e.key === "ArrowRight") && el.selectionStart !== el.selectionEnd) return;
     e.preventDefault();
-    const n = $(`[data-ai="${j}"]`); if (n) { n.focus(); n.select(); }
+    const step = j - i;
+    let n = null;
+    for (let k = j; k >= 0 && k < R * C; k += step) { n = $(`input[data-ai="${k}"]`); if (n) break; }
+    if (n) { n.focus(); n.select(); }
   });
   $("#absClear").addEventListener("click", () => { if (!confirm("Limpar todos os valores da tabela?")) return; vals = Array(R * C).fill(""); flag = Array(R * C).fill(""); renderGrid(); });
 
@@ -127,7 +131,7 @@
       if (cells[0] && /^[A-Ha-h]$/.test(cells[0])) { r = ROWS.indexOf(cells[0].toUpperCase()); cells = cells.slice(1); }
       const nums = cells.filter((x) => /^-?\d+([.,]\d+)?$/.test(x));
       if (!nums.length || r >= R) return;
-      nums.slice(0, C).forEach((v, c) => { vals[r * C + c] = v.replace(".", ","); flag[r * C + c] = ""; });
+      nums.slice(0, C).forEach((v, c) => { const i = r * C + c, wt = wellType(i); if (wt && wt.t === "pbs") return; vals[i] = v.replace(".", ","); flag[i] = ""; });
       r++;
     });
     $("#absPaste").hidden = true; $("#absPasteTxt").value = "";
@@ -217,101 +221,159 @@
       workerPath: OCR.workerPath, corePath: OCR.corePath, langPath: OCR.langPath,
       logger: (m) => onProg && onProg(m),
     });
-    await worker.setParameters({ tessedit_char_whitelist: "0123456789.,", tessedit_pageseg_mode: "11" });
     return worker;
   }
-  // prepara a imagem: gira, amplia, tons de cinza, contraste (e inverte se o fundo for escuro)
-  function prepare(im) {
-    return new Promise((res, rej) => {
-      const img = new Image();
-      img.onload = () => {
-        const rot = im.rot % 180 !== 0;
-        let w = rot ? img.height : img.width, h = rot ? img.width : img.height;
-        const k = Math.min(3, Math.max(1, 2200 / Math.max(w, h)));
-        const cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
-        const g = cv.getContext("2d");
-        g.translate(cv.width / 2, cv.height / 2); g.rotate((im.rot * Math.PI) / 180);
-        g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
-        const d = g.getImageData(0, 0, cv.width, cv.height), p = d.data;
-        let lo = 255, hi = 0, sum = 0;
-        const gray = new Uint8ClampedArray(p.length / 4);
-        for (let i = 0, j = 0; i < p.length; i += 4, j++) { const v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; gray[j] = v; sum += v; }
-        const hist = new Uint32Array(256); gray.forEach((v) => hist[v]++);
-        let acc = 0; const N = gray.length;
-        for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > N * 0.02) { lo = v; break; } }
-        acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > N * 0.02) { hi = v; break; } }
-        const inv = sum / N < 110;
-        for (let i = 0, j = 0; i < p.length; i += 4, j++) {
-          let v = ((gray[j] - lo) * 255) / Math.max(1, hi - lo); v = Math.max(0, Math.min(255, v)); if (inv) v = 255 - v;
-          p[i] = p[i + 1] = p[i + 2] = v;
-        }
-        g.setTransform(1, 0, 0, 1, 0, 0); g.putImageData(d, 0, 0);
-        res(cv);
-      };
-      img.onerror = () => rej(new Error("Imagem inválida."));
-      img.src = im.url;
-    });
+  // prepara a imagem: gira, amplia, tons de cinza, contraste (inverte se o fundo for escuro).
+  // mode "bin": binariza com limiar local (bom para fotos de tela com brilho desigual)
+  let srcImg = new Map();
+  function loadImg(url) {
+    if (srcImg.has(url)) return srcImg.get(url);
+    const p = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Imagem inválida.")); i.src = url; });
+    srcImg.set(url, p); return p;
   }
-  // agrupa valores em linhas/colunas pela posição na foto
-  function cluster(values, gapFactor) {
+  async function prepare(im, mode) {
+    const img = await loadImg(im.url);
+    const rot = im.rot % 180 !== 0;
+    const w = rot ? img.height : img.width, h = rot ? img.width : img.height;
+    const k = Math.min(3, Math.max(0.5, 2400 / Math.max(w, h)));
+    const cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    const g = cv.getContext("2d", { willReadFrequently: true });
+    g.translate(cv.width / 2, cv.height / 2); g.rotate((im.rot * Math.PI) / 180);
+    g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    const W = cv.width, Hh = cv.height, d = g.getImageData(0, 0, W, Hh), p = d.data, N = W * Hh;
+    const gray = new Float32Array(N); let sum = 0;
+    for (let i = 0, j = 0; j < N; i += 4, j++) { const v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2]; gray[j] = v; sum += v; }
+    const inv = sum / N < 110;
+    if (inv) for (let j = 0; j < N; j++) gray[j] = 255 - gray[j];
+    if (mode === "bin") {
+      // limiar adaptativo (média local por imagem integral)
+      const S = new Float64Array((W + 1) * (Hh + 1));
+      for (let y = 0; y < Hh; y++) { let row = 0; for (let x = 0; x < W; x++) { row += gray[y * W + x]; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; } }
+      const r = Math.max(8, Math.round(Math.min(W, Hh) / 30));
+      for (let y = 0; y < Hh; y++) for (let x = 0; x < W; x++) {
+        const x0 = Math.max(0, x - r), x1 = Math.min(W, x + r + 1), y0 = Math.max(0, y - r), y1 = Math.min(Hh, y + r + 1);
+        const m = (S[y1 * (W + 1) + x1] - S[y0 * (W + 1) + x1] - S[y1 * (W + 1) + x0] + S[y0 * (W + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+        const v = gray[y * W + x] < m - 12 ? 0 : 255, i = (y * W + x) * 4; p[i] = p[i + 1] = p[i + 2] = v;
+      }
+    } else {
+      const hist = new Uint32Array(256); for (let j = 0; j < N; j++) hist[gray[j] | 0]++;
+      let lo = 0, hi = 255, acc = 0;
+      for (let v = 0; v < 256; v++) { acc += hist[v]; if (acc > N * 0.02) { lo = v; break; } }
+      acc = 0; for (let v = 255; v >= 0; v--) { acc += hist[v]; if (acc > N * 0.02) { hi = v; break; } }
+      for (let j = 0, i = 0; j < N; j++, i += 4) { const v = Math.max(0, Math.min(255, ((gray[j] - lo) * 255) / Math.max(1, hi - lo))); p[i] = p[i + 1] = p[i + 2] = v; }
+    }
+    g.putImageData(d, 0, 0);
+    return cv;
+  }
+  // agrupa coordenadas próximas (1D)
+  function cluster(values, thr) {
     const s = values.slice().sort((a, b) => a - b);
     if (!s.length) return [];
-    const diffs = s.slice(1).map((v, i) => v - s[i]).sort((a, b) => a - b);
-    const med = diffs.length ? diffs[Math.floor(diffs.length / 2)] : 0;
     const groups = [[s[0]]];
-    const thr = gapFactor;
     for (let i = 1; i < s.length; i++) { if (s[i] - s[i - 1] > thr) groups.push([]); groups[groups.length - 1].push(s[i]); }
     return groups.map((g) => g.reduce((a, b) => a + b, 0) / g.length);
   }
+  // converte centros de grupos em índices de linha/coluna pelo espaçamento (tolera grupos faltando)
+  function toIndex(centers, n) {
+    if (centers.length <= 1) return (v) => 0;
+    const diffs = centers.slice(1).map((c, i) => c - centers[i]);
+    const mn = Math.min(...diffs);
+    const base = diffs.filter((d) => d < mn * 1.5);
+    let pitch = base.reduce((a, b) => a + b, 0) / base.length;
+    let span = Math.round((centers[centers.length - 1] - centers[0]) / pitch) + 1;
+    if (span > n) { pitch = (centers[centers.length - 1] - centers[0]) / (n - 1); span = n; }
+    const c0 = centers[0];
+    return (v) => Math.round((v - c0) / pitch);
+  }
   function normToken(t) {
-    t = String(t).trim().replace(/[Oo]/g, "0").replace(/[lI|]/g, "1").replace(/,/g, ".");
+    t = String(t).trim().replace(/[Oo]/g, "0").replace(/[lI|]/g, "1").replace(/,/g, ".").replace(/\.+$/, "").replace(/^\.{2,}/, ".");
     if (/^\.\d{2,4}$/.test(t)) t = "0" + t;
-    if (/^\d{4}$/.test(t)) t = t[0] + "." + t.slice(1);          // "0123" → "0.123" (ponto não lido)
-    return /^\d{1,2}\.\d{2,4}$/.test(t) ? t : null;
+    if (/^\d{4}$/.test(t) && +t[0] <= 3) t = t[0] + "." + t.slice(1);   // "0123" → "0.123" (ponto não lido)
+    return /^\d\.\d{2,4}$/.test(t) ? t : null;
+  }
+  async function ocrPass(w, cv, psm) {
+    await w.setParameters({ tessedit_char_whitelist: "0123456789.,", tessedit_pageseg_mode: psm });
+    const { data } = await w.recognize(cv);
+    const out = [];
+    (data.words || []).forEach((wd) => {
+      const v = normToken(wd.text); if (!v) return;
+      const b = wd.bbox; out.push({ v, conf: wd.confidence, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, h: b.y1 - b.y0, w: b.x1 - b.x0 });
+    });
+    return out;
+  }
+  // junta leituras de várias passadas: mesmo lugar → fica a de maior confiança (ou a que mais passadas concordam)
+  function merge(lists) {
+    const all = lists.flat(); if (!all.length) return [];
+    const hMed = all.map((t) => t.h).sort((a, b) => a - b)[all.length >> 1];
+    const out = [];
+    all.forEach((t) => {
+      const o = out.find((u) => Math.abs(u.x - t.x) < hMed * 1.2 && Math.abs(u.y - t.y) < hMed * 0.6);
+      if (!o) { out.push({ ...t, votes: { [t.v]: t.conf } }); return; }
+      o.votes[t.v] = (o.votes[t.v] || 0) + t.conf;
+      const best = Object.entries(o.votes).sort((a, b) => b[1] - a[1])[0];
+      o.v = best[0]; o.conf = Math.max(o.conf, t.conf);
+      if (Object.keys(o.votes).length > 1) o.conf = Math.min(o.conf, 60);   // passadas discordaram → conferir
+    });
+    return out;
+  }
+  // corrige inclinação: mede o ângulo entre cada número e o vizinho à direita na mesma linha
+  function deskew(toks, hMed) {
+    const ang = [];
+    toks.forEach((t) => {
+      let best = null;
+      toks.forEach((u) => {
+        const dx = u.x - t.x, dy = u.y - t.y;
+        if (dx <= hMed || Math.abs(dy) > dx * 0.15) return;
+        if (!best || dx < best.dx) best = { dx, dy };
+      });
+      if (best) ang.push(Math.atan2(best.dy, best.dx));
+    });
+    if (ang.length < 3) return;
+    ang.sort((a, b) => a - b);
+    const a = ang[ang.length >> 1], cs = Math.cos(a), sn = Math.sin(a);
+    toks.forEach((t) => { const x = t.x * cs + t.y * sn, y = -t.x * sn + t.y * cs; t.x = x; t.y = y; });
   }
   async function readImage(im) {
     if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
     const st = (txt) => { im.status = txt; const el = $(`[data-im="${im.id}"] [data-imst]`); if (el) el.innerHTML = txt; };
     try {
       st("Preparando o leitor (na primeira vez pode levar alguns segundos)…");
-      const w = await getWorker((m) => { if (m.status === "recognizing text") st(`Lendo a foto… ${Math.round(m.progress * 100)}%`); });
-      const cv = await prepare(im);
-      st("Lendo a foto…");
-      const { data } = await w.recognize(cv);
-      const toks = [];
-      (data.words || []).forEach((wd) => {
-        const v = normToken(wd.text);
-        if (!v) return;
-        const b = wd.bbox;
-        toks.push({ v, conf: wd.confidence, x: (b.x0 + b.x1) / 2, y: (b.y0 + b.y1) / 2, h: b.y1 - b.y0, w: b.x1 - b.x0 });
-      });
+      let pass = 0; const passes = 4;
+      const w = await getWorker((m) => { if (m.status === "recognizing text") st(`Lendo a foto… ${Math.round(((pass + m.progress) / passes) * 100)}%`); });
       const [r0, c0, nr, nc] = region(im);
-      if (!toks.length) { st('<b class="bad-t">Nenhum número encontrado.</b> Tente outra foto (mais de perto, sem reflexo) ou cole/digite os valores.'); return; }
-      const hMed = toks.map((t) => t.h).sort((a, b) => a - b)[Math.floor(toks.length / 2)];
-      const wMed = toks.map((t) => t.w).sort((a, b) => a - b)[Math.floor(toks.length / 2)];
-      const rowsY = cluster(toks.map((t) => t.y), hMed * 0.7);
-      const colsX = cluster(toks.map((t) => t.x), wMed * 0.6);
-      let placed = 0;
-      const put = (rr, cc, t) => {
+      const cvA = await prepare(im, "contrast");
+      const l1 = await ocrPass(w, cvA, "11"); pass++;
+      const l2 = await ocrPass(w, cvA, "6"); pass++;
+      const cvB = await prepare(im, "bin");
+      const l3 = await ocrPass(w, cvB, "11"); pass++;
+      const l4 = await ocrPass(w, cvB, "6"); pass++;
+      let toks = merge([l1, l2, l3, l4]);
+      // casas decimais diferentes da maioria → provável erro de leitura
+      const dec = {}; toks.forEach((t) => { const n = t.v.split(".")[1].length; dec[n] = (dec[n] || 0) + 1; });
+      const decMain = +Object.entries(dec).sort((a, b) => b[1] - a[1])[0][0];
+      toks.forEach((t) => { if (t.v.split(".")[1].length !== decMain) t.conf = Math.min(t.conf, 50); });
+      if (!toks.length) { st('<b class="bad-t">Nenhum número encontrado.</b> Tente outra foto (mais de perto, reta e sem reflexo) ou cole/digite os valores.'); return; }
+      const hMed = toks.map((t) => t.h).sort((a, b) => a - b)[toks.length >> 1];
+      deskew(toks, hMed);
+      const rowsY = cluster(toks.map((t) => t.y), hMed * 0.6);
+      const colsX = cluster(toks.map((t) => t.x), hMed * 1.2);
+      const ri = toIndex(rowsY, nr), ci = toIndex(colsX, nc);
+      const seen = new Set();
+      let placed = 0, skipped = 0;
+      toks.forEach((t) => {
+        const rr = ri(t.y), cc = ci(t.x);
         if (rr < 0 || cc < 0 || rr >= nr || cc >= nc) return;
         const i = (r0 + rr) * C + (c0 + cc);
+        if (seen.has(i)) return; seen.add(i);
+        const wt = wellType(i);
+        if (wt && wt.t === "pbs") { skipped++; return; }
         vals[i] = t.v.replace(".", ","); flag[i] = t.conf < 75 ? "low" : "ocr"; placed++;
-      };
-      if (rowsY.length === nr && colsX.length === nc) {
-        toks.forEach((t) => {
-          const rr = rowsY.reduce((b, y, k) => (Math.abs(y - t.y) < Math.abs(rowsY[b] - t.y) ? k : b), 0);
-          const cc = colsX.reduce((b, x, k) => (Math.abs(x - t.x) < Math.abs(colsX[b] - t.x) ? k : b), 0);
-          put(rr, cc, t);
-        });
-      } else {
-        // linhas pela altura; dentro da linha, da esquerda para a direita
-        const rowsOf = rowsY.map(() => []);
-        toks.forEach((t) => { const k = rowsY.reduce((b, y, j) => (Math.abs(y - t.y) < Math.abs(rowsY[b] - t.y) ? j : b), 0); rowsOf[k].push(t); });
-        rowsOf.filter((r) => r.length).slice(0, nr).forEach((row, rr) => row.sort((a, b) => a.x - b.x).slice(0, nc).forEach((t, cc) => put(rr, cc, t)));
-      }
-      const expected = nr * nc;
-      st(`${placed} de ${expected} valores lidos em ${ROWS[r0]}${c0 + 1}–${ROWS[r0 + nr - 1]}${c0 + nc}.` +
-        (placed < expected ? ' <b class="warn-t">Faltaram valores: confira a tabela.</b>' : " Confira os destacados na tabela."));
+      });
+      let expected = 0;
+      for (let r = r0; r < r0 + nr; r++) for (let c = c0; c < c0 + nc; c++) { const wt = wellType(r * C + c); if (!wt || wt.t !== "pbs") expected++; }
+      st(`${placed} de ${expected} poços lidos em ${ROWS[r0]}${c0 + 1}–${ROWS[r0 + nr - 1]}${c0 + nc} (PBS ignorado).` +
+        (placed < expected ? ' <b class="warn-t">Faltaram valores: complete na tabela.</b>' : " Confira os destacados na tabela."));
       renderGrid();
     } catch (err) {
       st(`<b class="bad-t">${esc(err.message || "Erro na leitura")}</b>`);
@@ -354,6 +416,7 @@
       for (let c = 0; c < a.C; c++) {
         const i = r * a.C + c, w = map ? map.wells[i] : null, v = a.values[i];
         const t = w ? w.t : "empty";
+        if (t === "pbs") { h += `<span class="ag-in ag-off"></span>`; continue; }
         h += `<span class="ag-in t-${t}" style="${w && (t === "cell" || t === "ctl") ? `--c:${COL[w.g] || "#cfe6c8"}` : ""}">${v === null || v === undefined ? "" : String(v).replace(".", ",")}</span>`;
       }
     }
