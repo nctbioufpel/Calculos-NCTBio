@@ -378,6 +378,7 @@
           ${editing === r.id ? editForm(r) : ""}
           ${r.abs && window.AbsView ? window.AbsView.gridHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
           <div class="hrec-actions">
+            ${r.type === "abs" && r.abs ? `<button type="button" class="btn-save sm" data-loadabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Viabilidade e gráficos</button>` : ""}
             ${r.type === "plate" && r.map ? `<button type="button" class="btn-save sm" data-goabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Registrar leitura de absorbância</button>` : ""}
             <button type="button" class="btn-clear sm" data-hedit="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>${editing === r.id ? "Fechar edição" : "Editar registro"}</button>
             <button type="button" class="btn-danger sm" data-hdel="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Excluir registro</button>
@@ -403,6 +404,8 @@
     if (e.target.closest("[data-hecancel]")) { editing = null; emap = null; emapId = null; render(); return; }
     const ga = e.target.closest("[data-goabs]");
     if (ga) { if (window.AbsView) window.AbsView.open(ga.dataset.goabs); return; }
+    const la = e.target.closest("[data-loadabs]");
+    if (la) { if (window.AbsView) window.AbsView.load(la.dataset.loadabs); return; }
     const tl = e.target.closest("[data-etool]"); if (tl) { etool = tl.dataset.etool; refreshEditor(); return; }
     const nw = e.target.closest("[data-emnew]"); if (nw) { emap = blankMap(+nw.dataset.emnew); refreshEditor(); return; }
     if (e.target.closest("[data-emfmt]")) {
@@ -482,6 +485,7 @@
   window.HistAPI = {
     list: () => load(), mapHtml: (m) => mapHtml(m), types: TYPES,
     add: (rec) => { const ok = addRec(rec); if (ok) render(); return ok; },
+    update: (id, patch) => { const ok = updRec(id, patch); if (ok) render(); return ok; },
     toast: (h, w) => toast(h, w),
   };
   document.addEventListener("bankdata", () => setTimeout(render, 0));

@@ -34,6 +34,7 @@
   let vals = [];             // texto de cada poço (R*C)
   let flag = [];             // "" | "ocr" | "low"
   let imgs = [];             // {id, url, rot, part, r0, c0, nr, nc, status}
+  let editId = null;         // leitura já salva que está sendo revista
 
   const wellType = (i) => (rec && rec.map ? rec.map.wells[i] : null);
   const parseVal = (t) => { const n = parseFloat(String(t || "").replace(",", ".")); return isFinite(n) ? n : null; };
@@ -54,6 +55,8 @@
     R = rec.map.R; C = rec.map.C;
     vals = Array(R * C).fill(""); flag = Array(R * C).fill("");
     imgs.forEach((im) => URL.revokeObjectURL(im.url)); imgs = [];
+    setEdit(null);
+    if (window.AbsCalc) window.AbsCalc.set(null);
     $("#absRecInfo").innerHTML = `<div class="abs-rec">${H().mapHtml(rec.map)}</div>`;
     renderImgs(); renderGrid();
   }
@@ -84,8 +87,14 @@
       <span><i class="lg f-ocr"></i>lido da foto</span><span><i class="lg f-low"></i>leitura duvidosa — confira</span><span><i class="lg f-bad"></i>valor inválido</span>`;
     status();
   }
+  function setEdit(id) {
+    editId = id;
+    $("#absSave").lastChild.textContent = id ? " Salvar alterações da leitura" : " Salvar leitura no histórico";
+  }
+  const emit = () => document.dispatchEvent(new Event("absdata"));
   function status() {
     if (!rec) return;
+    emit();
     const need = rec.map.wells.map((w, i) => (["cell", "ctl", "blank"].includes(w.t) ? i : -1)).filter((i) => i >= 0);
     const filled = need.filter((i) => parseVal(vals[i]) !== null).length;
     const bad = vals.filter((v) => v !== "" && parseVal(v) === null).length;
@@ -393,16 +402,24 @@
     const wl = $("#absWl").value.trim(), date = $("#absDate").value || today(), cond = $("#absCond").value.trim();
     const values = vals.map((v) => parseVal(v));
     const abs = { ref: rec.id, f: rec.map.f, R, C, wl, cond, values };
+    const calc = window.AbsCalc ? window.AbsCalc.get() : null;
+    if (calc && calc.an.length) abs.an = calc.an;
     const cnt = (t) => rec.map.wells.filter((w, i) => w.t === t && values[i] !== null).length;
     const r = {
       id: uid(), type: "abs", ts: new Date().toISOString(), data: date, lin: rec.lin, pes: rec.pes, pass: rec.pass,
       obs: [cond, rec.obs].filter(Boolean).join(" · "),
       summary: [["Comprimento de onda", wl ? wl + " nm" : "—"], ["Poços lidos", String(filled)], ["Plaqueamento de", fmtDate(rec.data)]],
       details: [["Leitura", null], ["Plaqueamento de origem", `${fmtDate(rec.data)} · ${rec.lin || "—"} · placa de ${rec.map.f} poços`], ["Comprimento de onda", wl ? wl + " nm" : "—"],
-        ["Tempo / condição", cond || "—"], ["Amostras lidas", String(cnt("cell"))], ["Controles lidos", String(cnt("ctl"))], ["Blanks lidos", String(cnt("blank"))]],
+        ["Tempo / condição", cond || "—"], ["Amostras lidas", String(cnt("cell"))], ["Controles lidos", String(cnt("ctl"))], ["Blanks lidos", String(cnt("blank"))],
+        ...(calc ? calc.details : [])],
       abs,
     };
-    if (H().add(r)) {
+    if (calc && calc.summary) r.summary.push(...calc.summary);
+    if (editId) {
+      const { id, ts, ...patch } = r;
+      if (H().update(editId, patch)) H().toast('Alterações salvas no histórico. <a href="#hist">Ver histórico</a>');
+    } else if (H().add(r)) {
+      setEdit(r.id);
       H().toast('Leitura salva no histórico. <a href="#hist">Ver histórico</a>');
     }
   });
@@ -434,15 +451,33 @@
     setRec(e.target.value);
   });
   let pendingOpen = null;
+  function loadAbs(id) {
+    const a = H().list().find((x) => x.id === id && x.type === "abs");
+    if (!a || !a.abs) return H().toast("Leitura não encontrada.", true);
+    if (!plateRecs().find((x) => x.id === a.abs.ref)) return H().toast("O plaqueamento de origem desta leitura não está mais no histórico.", true);
+    refresh(a.abs.ref);
+    vals = a.abs.values.map((v) => (v === null || v === undefined ? "" : String(v).replace(".", ",")));
+    flag = Array(R * C).fill("");
+    $("#absWl").value = a.abs.wl || ""; $("#absCond").value = a.abs.cond || ""; $("#absDate").value = a.data || today();
+    setEdit(id);
+    if (window.AbsCalc) window.AbsCalc.set(a.abs.an || null);
+    renderGrid();
+  }
+  window.AbsState = () => ({ rec, R, C, vals: vals.map(parseVal), editId });
   window.AbsView = {
     gridHtml,
+    load(id) {
+      if (!canEdit()) { pendingOpen = "load:" + id; if (window.Auth) window.Auth.ask(); return; }
+      location.hash = "#abs";
+      setTimeout(() => { loadAbs(id); setTimeout(() => { const s = $("#acList"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); }, 100); }, 0);
+    },
     open(id) {
       if (!canEdit()) { pendingOpen = id; if (window.Auth) window.Auth.ask(); return; }
       location.hash = "#abs";
       setTimeout(() => refresh(id), 0);
     },
   };
-  if (window.Auth) window.Auth.onChange((m) => { if (m === "edit" && pendingOpen) { const id = pendingOpen; pendingOpen = null; window.AbsView.open(id); } else if (m !== "edit") pendingOpen = null; });
+  if (window.Auth) window.Auth.onChange((m) => { if (m === "edit" && pendingOpen) { const id = pendingOpen; pendingOpen = null; if (id.startsWith("load:")) window.AbsView.load(id.slice(5)); else window.AbsView.open(id); } else if (m !== "edit") pendingOpen = null; });
   document.addEventListener("viewchange", (e) => { if (e.detail === "abs") refresh(); });
   document.addEventListener("bankdata", () => { if (view.offsetParent) fillRecSelect(rec ? rec.id : ""); });
 })();

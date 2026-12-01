@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/webp" href="logo-fo-preto.webp" />
-  <link rel="stylesheet" href="styles.css?v=20261201e" />
+  <link rel="stylesheet" href="styles.css?v=20261201g" />
 </head>
 <body>
   <div class="app" data-view="home">
@@ -742,12 +742,23 @@
             </div>
           </div>
 
+          <!-- 5. viabilidade -->
+          <div class="step abs-step" data-need-rec>
+            <span class="step-n mono">05</span>
+            <div class="step-body">
+              <span class="step-title">Viabilidade celular · cálculo, estatística e gráfico</span>
+              <p class="abs-hint">Cada análise usa a parte da placa que você marcar (clique ou arraste sobre os poços). Para duplicatas ou grupos que devem sair em gráficos separados, adicione outra análise.</p>
+              <div id="acList"></div>
+              <button type="button" class="btn-clear sm" id="acAdd">+ adicionar análise (ex.: duplicata)</button>
+            </div>
+          </div>
+
           <div class="actions" data-need-rec>
             <button class="btn-save" id="absSave">
               <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
               Salvar leitura no histórico
             </button>
-            <span class="hint">Os cálculos de viabilidade e os gráficos virão na próxima etapa.</span>
+            <span class="hint">Salva os valores e as análises (partes da placa, nomes e letras) para rever depois.</span>
           </div>
         </div>
         <footer class="foot mono">USO EM BANCADA</footer>
@@ -1106,16 +1117,17 @@
     </form>
   </div>
 
-  <script src="config.js?v=20261201e"></script>
-  <script src="auth.js?v=20261201e"></script>
-  <script src="data-seed.js?v=20261201e"></script>
-  <script src="bank.js?v=20261201e"></script>
-  <script src="app.js?v=20261201e"></script>
-  <script src="sub.js?v=20261201e"></script>
-  <script src="plate.js?v=20261201e"></script>
-  <script src="plate-map.js?v=20261201e"></script>
-  <script src="distrib.js?v=20261201e"></script>
-  <script src="history.js?v=20261201e"></script>
-  <script src="abs.js?v=20261201e"></script>
+  <script src="config.js?v=20261201g"></script>
+  <script src="auth.js?v=20261201g"></script>
+  <script src="data-seed.js?v=20261201g"></script>
+  <script src="bank.js?v=20261201g"></script>
+  <script src="app.js?v=20261201g"></script>
+  <script src="sub.js?v=20261201g"></script>
+  <script src="plate.js?v=20261201g"></script>
+  <script src="plate-map.js?v=20261201g"></script>
+  <script src="distrib.js?v=20261201g"></script>
+  <script src="history.js?v=20261201g"></script>
+  <script src="abs.js?v=20261201g"></script>
+  <script src="abs-calc.js?v=20261201g"></script>
 </body>
 </html>
