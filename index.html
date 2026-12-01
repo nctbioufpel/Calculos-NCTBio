@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/webp" href="logo-fo-preto.webp" />
-  <link rel="stylesheet" href="styles.css?v=20261201b" />
+  <link rel="stylesheet" href="styles.css?v=20261201d" />
 </head>
 <body>
   <div class="app" data-view="home">
@@ -111,6 +111,12 @@
           </button>
           <button class="option" data-go="bank">
             <span>Acessar o Banco de Células</span>
+            <span class="arrow" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            </span>
+          </button>
+          <button class="option option-hist option-abs" data-go="abs">
+            <span><svg class="hist-ic" viewBox="0 0 24 24" fill="none"><rect x="3" y="5" width="18" height="14" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="10" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="10" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="16" cy="10" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="8" cy="14.5" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="12" cy="14.5" r="1.6" stroke="currentColor" stroke-width="1.3"/><circle cx="16" cy="14.5" r="1.6" stroke="currentColor" stroke-width="1.3"/></svg>Citotoxicidade · leituras de absorbância</span>
             <span class="arrow" aria-hidden="true">
               <svg viewBox="0 0 24 24" fill="none"><path d="M5 12h14M13 6l6 6-6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
             </span>
@@ -660,6 +666,93 @@
         <footer class="foot mono">USO EM BANCADA</footer>
       </section>
 
+      <!-- ---------- LEITURA DE ABSORBÂNCIA ---------- -->
+      <section class="view view-abs">
+        <div class="topbar topbar-inline">
+          <button class="back mono" data-go="home">
+            <svg viewBox="0 0 24 24" fill="none"><path d="M19 12H5M11 6l-6 6 6 6" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            início
+          </button>
+          <button class="back mono" data-go="hist">histórico</button>
+        </div>
+        <h2 class="page-title">Leitura de absorbância</h2>
+        <p class="page-sub">Citotoxicidade · escolha o plaqueamento, envie as fotos da leitora e confira os valores.</p>
+
+        <div class="locked-note abs-lock">
+          <svg viewBox="0 0 24 24" fill="none"><rect x="5" y="11" width="14" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3" stroke="currentColor" stroke-width="1.5"/></svg>
+          <div><b>Acesso com senha</b><span>As leituras de absorbância só podem ser registradas no modo edição.</span></div>
+          <button type="button" class="btn-primary" data-login>Entrar com senha</button>
+        </div>
+
+        <div class="lines-wrap abs-wrap" id="absWrap">
+          <!-- 1. plaqueamento -->
+          <div class="step abs-step">
+            <span class="step-n mono">01</span>
+            <div class="step-body">
+              <span class="step-title">Plaqueamento (do histórico)</span>
+              <select id="absRec" class="filter grow abs-sel"></select>
+              <div id="absRecInfo"></div>
+            </div>
+          </div>
+
+          <!-- 2. dados da leitura -->
+          <div class="step abs-step" data-need-rec>
+            <span class="step-n mono">02</span>
+            <div class="step-body">
+              <span class="step-title">Dados da leitura</span>
+              <div class="lf-grid abs-meta">
+                <label class="lf-field"><span>Comprimento de onda (nm)</span><input id="absWl" inputmode="numeric" value="570" /></label>
+                <label class="lf-field"><span>Data da leitura</span><input id="absDate" type="date" /></label>
+                <label class="lf-field"><span>Tempo / condição</span><input id="absCond" placeholder="Ex.: 24 h de exposição" /></label>
+              </div>
+            </div>
+          </div>
+
+          <!-- 3. fotos -->
+          <div class="step abs-step" data-need-rec>
+            <span class="step-n mono">03</span>
+            <div class="step-body">
+              <span class="step-title">Fotos da leitora</span>
+              <p class="abs-hint">Envie uma foto da placa inteira ou várias fotos (por exemplo, metade de cada vez). Para cada foto, indique qual parte da placa ela mostra e clique em <b>Ler valores</b>.</p>
+              <label class="btn-clear abs-up">
+                <svg viewBox="0 0 24 24" fill="none"><path d="M4 7h3l2-3h6l2 3h3v12H4z" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/><circle cx="12" cy="13" r="3.5" stroke="currentColor" stroke-width="1.5"/></svg>
+                Adicionar foto(s)
+                <input type="file" id="absFiles" accept="image/*" multiple hidden />
+              </label>
+              <div id="absImgs"></div>
+            </div>
+          </div>
+
+          <!-- 4. tabela -->
+          <div class="step abs-step" data-need-rec>
+            <span class="step-n mono">04</span>
+            <div class="step-body">
+              <span class="step-title">Tabela de leituras · confira e corrija</span>
+              <div class="abs-legend" id="absLegend"></div>
+              <div id="absGrid"></div>
+              <div class="abs-tools">
+                <button type="button" class="link-btn" id="absPasteBtn">colar valores (Excel / software da leitora)</button>
+                <button type="button" class="link-btn" id="absClear">limpar tabela</button>
+              </div>
+              <div class="abs-paste" id="absPaste" hidden>
+                <textarea id="absPasteTxt" rows="5" placeholder="Cole aqui a tabela (linhas A–H, colunas separadas por tab ou espaço)"></textarea>
+                <div class="lf-actions"><button type="button" class="btn-primary" id="absPasteGo">Preencher a partir de A1</button><button type="button" class="btn-clear" id="absPasteCancel">Cancelar</button></div>
+              </div>
+              <small class="abs-status" id="absStatus"></small>
+            </div>
+          </div>
+
+          <div class="actions" data-need-rec>
+            <button class="btn-save" id="absSave">
+              <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
+              Salvar leitura no histórico
+            </button>
+            <span class="hint">Os cálculos de viabilidade e os gráficos virão na próxima etapa.</span>
+          </div>
+        </div>
+        <footer class="foot mono">USO EM BANCADA</footer>
+      </section>
+
       <!-- ---------- HISTÓRICO DE REGISTROS ---------- -->
       <section class="view view-hist">
         <button class="back mono" data-go="home">
@@ -674,6 +767,7 @@
             <button class="tab" data-htab="count">Contagem e plaqueamento <span class="tab-count" data-hc="count"></span></button>
             <button class="tab" data-htab="viab">Viabilidade <span class="tab-count" data-hc="viab"></span></button>
             <button class="tab" data-htab="sub">Subcultura <span class="tab-count" data-hc="sub"></span></button>
+            <button class="tab" data-htab="abs">Leituras <span class="tab-count" data-hc="abs"></span></button>
           </div>
           <div class="lines-toolbar">
             <label class="search">
@@ -1012,15 +1106,16 @@
     </form>
   </div>
 
-  <script src="config.js?v=20261201b"></script>
-  <script src="auth.js?v=20261201b"></script>
-  <script src="data-seed.js?v=20261201b"></script>
-  <script src="bank.js?v=20261201b"></script>
-  <script src="app.js?v=20261201b"></script>
-  <script src="sub.js?v=20261201b"></script>
-  <script src="plate.js?v=20261201b"></script>
-  <script src="plate-map.js?v=20261201b"></script>
-  <script src="distrib.js?v=20261201b"></script>
-  <script src="history.js?v=20261201b"></script>
+  <script src="config.js?v=20261201d"></script>
+  <script src="auth.js?v=20261201d"></script>
+  <script src="data-seed.js?v=20261201d"></script>
+  <script src="bank.js?v=20261201d"></script>
+  <script src="app.js?v=20261201d"></script>
+  <script src="sub.js?v=20261201d"></script>
+  <script src="plate.js?v=20261201d"></script>
+  <script src="plate-map.js?v=20261201d"></script>
+  <script src="distrib.js?v=20261201d"></script>
+  <script src="history.js?v=20261201d"></script>
+  <script src="abs.js?v=20261201d"></script>
 </body>
 </html>

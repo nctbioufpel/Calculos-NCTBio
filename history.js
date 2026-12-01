@@ -9,7 +9,7 @@
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
   const KEY = "nctbio.historico.v1";
-  const TYPES = { count: "Contagem", plate: "Contagem + plaqueamento", viab: "Viabilidade", sub: "Subcultura" };
+  const TYPES = { count: "Contagem", plate: "Contagem + plaqueamento", viab: "Viabilidade", sub: "Subcultura", abs: "Leitura de absorbância" };
   const GROUP = (type) => (type === "plate" ? "count" : type); // contagem e plaqueamento ficam juntos
   const esc = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -376,7 +376,9 @@
           ${r.map ? mapHtml(r.map) : ""}
           <dl>${r.details.map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
           ${editing === r.id ? editForm(r) : ""}
+          ${r.abs && window.AbsView ? window.AbsView.gridHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
           <div class="hrec-actions">
+            ${r.type === "plate" && r.map ? `<button type="button" class="btn-save sm" data-goabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Registrar leitura de absorbância</button>` : ""}
             <button type="button" class="btn-clear sm" data-hedit="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>${editing === r.id ? "Fechar edição" : "Editar registro"}</button>
             <button type="button" class="btn-danger sm" data-hdel="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Excluir registro</button>
           </div>
@@ -399,6 +401,8 @@
       editing = editing === id ? null : id; emap = null; emapId = null; render(); return;
     }
     if (e.target.closest("[data-hecancel]")) { editing = null; emap = null; emapId = null; render(); return; }
+    const ga = e.target.closest("[data-goabs]");
+    if (ga) { if (window.AbsView) window.AbsView.open(ga.dataset.goabs); return; }
     const tl = e.target.closest("[data-etool]"); if (tl) { etool = tl.dataset.etool; refreshEditor(); return; }
     const nw = e.target.closest("[data-emnew]"); if (nw) { emap = blankMap(+nw.dataset.emnew); refreshEditor(); return; }
     if (e.target.closest("[data-emfmt]")) {
@@ -475,6 +479,11 @@
     const row = $(`.who-row[data-who="${k}"]`);
     if (row) $$("select", row).forEach((s) => (s.value = ""));
   });
+  window.HistAPI = {
+    list: () => load(), mapHtml: (m) => mapHtml(m), types: TYPES,
+    add: (rec) => { const ok = addRec(rec); if (ok) render(); return ok; },
+    toast: (h, w) => toast(h, w),
+  };
   document.addEventListener("bankdata", () => setTimeout(render, 0));
   render();
   fillWho();
