@@ -274,6 +274,12 @@
         <label class="lf-field hs-wide"><span>Observação</span><input name="obs" value="${esc(r.obs)}" /></label>
       </div>
       ${names}
+      <div class="he-names"><span class="pm-label">Resumo (cartão do registro)</span>
+        <div class="he-grid">${(r.summary || []).map(([k, v], i) => `<label class="he-row"><span>${esc(k)}</span><input data-hesum="${i}" value="${esc(v)}" /></label>`).join("")}</div></div>
+      <div class="he-names"><span class="pm-label">Dados do registro</span>
+        <div class="he-grid">${(r.details || []).map(([k, v], i) => (v === null
+          ? `<div class="he-sec mono">${esc(k)}</div>`
+          : `<label class="he-row"><span>${esc(k)}</span><input data-hedet="${i}" value="${esc(v)}" /></label>`)).join("")}</div></div>
       <div class="lf-actions"><button type="submit" class="btn-primary">Salvar alterações</button><button type="button" class="btn-clear" data-hecancel>Cancelar</button></div>
     </form>`;
   }
@@ -368,6 +374,9 @@
     if (!r) return;
     const el = f.elements;
     const patch = { lin: el.lin.value, pes: el.pes.value, data: el.data.value || r.data, pass: el.pass.value.replace(/\D/g, "").slice(0, 3), obs: el.obs.value.trim(), editadoEm: new Date().toISOString() };
+    const dets = $$("[data-hedet]", f), sums = $$("[data-hesum]", f);
+    if (dets.length) { patch.details = r.details.map((d) => d.slice()); dets.forEach((i) => (patch.details[+i.dataset.hedet][1] = i.value.trim())); }
+    if (sums.length) { patch.summary = r.summary.map((d) => d.slice()); sums.forEach((i) => (patch.summary[+i.dataset.hesum][1] = i.value.trim())); }
     if (r.map) {
       const nm = {}; $$("[data-hename]", f).forEach((i) => (nm[+i.dataset.hename] = i.value.trim()));
       patch.map = { ...r.map, wells: r.map.wells.map((w) => (w.t === "cell" && w.c in nm ? { ...w, s: nm[w.c] } : w)) };
