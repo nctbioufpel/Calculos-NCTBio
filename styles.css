@@ -1309,3 +1309,13 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .ac-chip.ex { text-decoration: line-through; opacity: .55; background: #f1f1ef; border-style: dashed; }
 .ac-warn.big { background: #fff2c4; border: 1px solid #e8c45a; color: #6e4b00; padding: 7px 10px; border-radius: 6px; font-size: 11px; }
 .ac-exinfo { font-size: 10.5px; color: #b3261e; margin: 0; }
+/* resultados no histórico (só visualização) */
+.hres { display: flex; flex-direction: column; gap: 16px; margin: 6px 0 14px; }
+.hres-an { border-top: 1px solid var(--card-border); padding-top: 10px; }
+.hres-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.hres-img img { width: 100%; height: auto; display: block; border: 1px solid #eceee9; border-radius: 6px; pointer-events: none; user-select: none; -webkit-user-drag: none; -webkit-touch-callout: none; }
+.hres-t { min-width: 0; }
+.hres-t td:first-child { white-space: normal; font-family: inherit; }
+.hres-note { font-size: 10px; color: var(--ink-soft); line-height: 1.6; margin: 8px 0 0; }
+@media (max-width: 900px) { .hres-grid { grid-template-columns: 1fr; } }
+.hrec-body dl + .hmap { margin-top: 16px; }

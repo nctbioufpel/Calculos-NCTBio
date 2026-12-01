@@ -87,6 +87,21 @@
       <span><i class="lg f-ocr"></i>lido da foto</span><span><i class="lg f-low"></i>leitura duvidosa — confira</span><span><i class="lg f-bad"></i>valor inválido</span>`;
     status();
   }
+  // limpa a tela toda (ao entrar e depois de salvar)
+  function resetAll() {
+    imgs.forEach((im) => URL.revokeObjectURL(im.url)); imgs = [];
+    rec = null; vals = []; flag = [];
+    view.classList.remove("has-rec");
+    setEdit(null);
+    $("#absRecInfo").innerHTML = ""; $("#absGrid").innerHTML = ""; $("#absStatus").innerHTML = ""; $("#absLegend").innerHTML = "";
+    $("#absWl").value = "570"; $("#absDate").value = today(); $("#absCond").value = "";
+    $("#absPaste").hidden = true; $("#absPasteTxt").value = "";
+    renderImgs();
+    fillRecSelect("");
+    if (window.AbsCalc) window.AbsCalc.set(null);
+  }
+  let skipReset = false;
+  const goAbs = () => { if (document.querySelector(".app").dataset.view !== "abs") skipReset = true; location.hash = "#abs"; };
   function setEdit(id) {
     editId = id;
     $("#absSave").lastChild.textContent = id ? " Salvar alterações da leitura" : " Salvar leitura no histórico";
@@ -415,13 +430,16 @@
       abs,
     };
     if (calc && calc.summary) r.summary.push(...calc.summary);
+    let ok;
     if (editId) {
       const { id, ts, ...patch } = r;
-      if (H().update(editId, patch)) H().toast('Alterações salvas no histórico. <a href="#hist">Ver histórico</a>');
-    } else if (H().add(r)) {
-      setEdit(r.id);
-      H().toast('Leitura salva no histórico. <a href="#hist">Ver histórico</a>');
+      ok = H().update(editId, patch);
+      if (ok) H().toast('Alterações salvas no histórico. <a href="#hist">Ver histórico</a>');
+    } else {
+      ok = H().add(r);
+      if (ok) H().toast('Leitura salva no histórico. <a href="#hist">Ver histórico</a>');
     }
+    if (ok) { resetAll(); window.scrollTo({ top: 0, behavior: "smooth" }); }
   });
 
   /* ---------- grade de valores no histórico ---------- */
@@ -468,16 +486,20 @@
     gridHtml,
     load(id) {
       if (!canEdit()) { pendingOpen = "load:" + id; if (window.Auth) window.Auth.ask(); return; }
-      location.hash = "#abs";
+      goAbs();
       setTimeout(() => { loadAbs(id); setTimeout(() => { const s = $("#acList"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); }, 100); }, 0);
     },
     open(id) {
       if (!canEdit()) { pendingOpen = id; if (window.Auth) window.Auth.ask(); return; }
-      location.hash = "#abs";
+      goAbs();
       setTimeout(() => refresh(id), 0);
     },
   };
   if (window.Auth) window.Auth.onChange((m) => { if (m === "edit" && pendingOpen) { const id = pendingOpen; pendingOpen = null; if (id.startsWith("load:")) window.AbsView.load(id.slice(5)); else window.AbsView.open(id); } else if (m !== "edit") pendingOpen = null; });
-  document.addEventListener("viewchange", (e) => { if (e.detail === "abs") refresh(); });
+  document.addEventListener("viewchange", (e) => {
+    if (e.detail !== "abs") return;
+    if (skipReset) { skipReset = false; refresh(); return; }
+    resetAll();
+  });
   document.addEventListener("bankdata", () => { if (view.offsetParent) fillRecSelect(rec ? rec.id : ""); });
 })();

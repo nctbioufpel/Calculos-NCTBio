@@ -374,9 +374,10 @@
         ${isOpen ? `
         <div class="hrec-body">
           ${r.map ? mapHtml(r.map) : ""}
-          <dl>${r.details.map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
+          <dl>${(r.abs && r.abs.an && r.abs.an.length ? r.details.filter(((on) => ([k, val]) => { if (val === null) on = !/^Viabilidade · /.test(k); return on; })(true)) : r.details).map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
           ${editing === r.id ? editForm(r) : ""}
           ${r.abs && window.AbsView ? window.AbsView.gridHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
+          ${r.abs && window.AbsCalc ? window.AbsCalc.resultsHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
           <div class="hrec-actions">
             ${r.type === "abs" && r.abs ? `<button type="button" class="btn-save sm" data-loadabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Viabilidade e gráficos</button>` : ""}
             ${r.type === "plate" && r.map ? `<button type="button" class="btn-save sm" data-goabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Registrar leitura de absorbância</button>` : ""}

@@ -168,8 +168,8 @@
   }
 
   /* ================= cálculo ================= */
-  function compute(a) {
-    const { rec, vals } = S();
+  function compute(a, ctx) {
+    const { rec, vals } = ctx || S();
     if (!rec) return null;
     const wells = rec.map.wells, C = rec.map.C;
     const dens = new Set(wells.filter((w) => (w.t === "cell" || w.t === "ctl") && w.g).map((w) => w.g));
@@ -527,6 +527,31 @@
         viab.push(a);
       });
       return { an: an.map((a) => ({ ...a })), details, summary: an.length ? [["Análises de viabilidade", String(an.length)]] : [] };
+    },
+    // resultados só para visualização (histórico): tabela + gráfico, sem downloads
+    resultsHtml(abs, plate) {
+      if (!abs || !Array.isArray(abs.an) || !abs.an.length || !plate || !plate.map) return "";
+      const ctx = { rec: plate, vals: abs.values.map((v) => (v === null || v === undefined ? null : +v)) };
+      const DEF = { blank: "", names: {}, letters: {}, excl: [], ymax: 170, title: "", color: "azul", xlab: "Grupos" };
+      return `<div class="hres">` + abs.an.map((a0) => {
+        const a = { ...DEF, ...a0 }, res = compute(a, ctx);
+        if (!res) return "";
+        const cv = document.createElement("canvas"); draw(cv, a, res, 2);
+        const img = cv.toDataURL("image/png");
+        const ex = (a.excl || []).map((i) => plate.map.wells[i] && plate.map.wells[i].id).filter(Boolean);
+        const st = res.stats;
+        return `<div class="hres-an">
+          <div class="hmap-title mono">${esc(a.name.toUpperCase())}</div>
+          <div class="hres-grid">
+            <div class="hres-img"><img src="${img}" alt="Gráfico de viabilidade — ${esc(a.name)}" draggable="false" oncontextmenu="return false" /></div>
+            <div>
+              <table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Viabilidade %</th><th>DP %</th><th>Letra</th></tr></thead><tbody>
+              ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? '<span class="ac-alert" title="DP maior que a metade da média">⚠</span>' : ""}${esc(g.label)}</td><td>${g.n}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
+              </tbody></table>
+              <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)} · letras pelo teste de Tukey (p &lt; 0,05)` : ""}</p>
+            </div>
+          </div></div>`;
+      }).join("") + `</div>`;
     },
     _test: { ptukey, pF, letters, compute: (a) => compute(a), state: () => an },
   };
