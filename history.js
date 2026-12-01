@@ -376,10 +376,10 @@
           ${r.map ? mapHtml(r.map) : ""}
           <dl>${(r.abs && r.abs.an && r.abs.an.length ? r.details.filter(((on) => ([k, val]) => { if (val === null) on = !/^Viabilidade · /.test(k); return on; })(true)) : r.details).map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
           ${editing === r.id ? editForm(r) : ""}
+          ${r.abs && window.AbsView ? window.AbsView.photosHtml(r.abs) : ""}
           ${r.abs && window.AbsView ? window.AbsView.gridHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
           ${r.abs && window.AbsCalc ? window.AbsCalc.resultsHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
           <div class="hrec-actions">
-            ${r.type === "abs" && r.abs ? `<button type="button" class="btn-save sm" data-loadabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Viabilidade e gráficos</button>` : ""}
             ${r.type === "plate" && r.map ? `<button type="button" class="btn-save sm" data-goabs="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Registrar leitura de absorbância</button>` : ""}
             <button type="button" class="btn-clear sm" data-hedit="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>${editing === r.id ? "Fechar edição" : "Editar registro"}</button>
             <button type="button" class="btn-danger sm" data-hdel="${r.id}"><span class="lock-ic" aria-hidden="true">🔒</span>Excluir registro</button>
@@ -399,6 +399,8 @@
     const ed = e.target.closest("[data-hedit]");
     if (ed) {
       const id = ed.dataset.hedit;
+      const er = load().find((x) => x.id === id);
+      if (er && er.type === "abs" && er.abs && window.AbsView) { window.AbsView.load(id); return; }   // leitura: edita na própria tela de citotoxicidade
       if (!canEdit()) { pendingEdit = id; if (window.Auth) window.Auth.ask(); return; }
       editing = editing === id ? null : id; emap = null; emapId = null; render(); return;
     }

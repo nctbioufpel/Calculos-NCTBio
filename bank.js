@@ -1345,6 +1345,11 @@
     },
     canEdit,
     ask: () => blocked(),
+    // envia uma imagem (dataURL) para a pasta de fotos do Drive e devolve o link
+    async uploadImage(dataUrl, nome) {
+      const r = await api({ acao: "foto", senha: senha(), id: "leitura_" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), dados: dataUrl, nome: nome || "leitura" });
+      return r.fotoUrl;
+    },
     ready: () => !ONLINE || ready,
     lines: () => db.linhagens.slice().sort(sortLines).map((l) => ({ nome: l.linhagem, ident: l.identificacao || "" })),
     people: () => db.pesquisadores.slice().sort(sortPeople).map((p) => ({ nome: p.nome, tipo: p.tipo })),

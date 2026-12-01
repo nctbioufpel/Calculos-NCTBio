@@ -1319,3 +1319,8 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .hres-note { font-size: 10px; color: var(--ink-soft); line-height: 1.6; margin: 8px 0 0; }
 @media (max-width: 900px) { .hres-grid { grid-template-columns: 1fr; } }
 .hrec-body dl + .hmap { margin-top: 16px; }
+.abs-cancel { margin-left: 4px; }
+.hphotos { margin: 14px 0 6px; }
+.hphotos-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hphotos-row img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid var(--card-border); display: block; }
+.abs-cancel[hidden] { display: none; }

@@ -104,6 +104,9 @@
   const goAbs = () => { if (document.querySelector(".app").dataset.view !== "abs") skipReset = true; location.hash = "#abs"; };
   function setEdit(id) {
     editId = id;
+    $("#absTitle").textContent = id ? "Editar leitura de absorbância" : "Leitura de absorbância";
+    $("#absCancel").hidden = !id;
+    $("#absRec").disabled = !!id;
     $("#absSave").lastChild.textContent = id ? " Salvar alterações da leitura" : " Salvar leitura no histórico";
   }
   const emit = () => document.dispatchEvent(new Event("absdata"));
@@ -196,10 +199,11 @@
           <small class="ai-reg">Preenche ${ROWS[r0]}${c0 + 1} a ${ROWS[r0 + nr - 1]}${c0 + nc} (${nr} × ${nc} poços)</small>
           <div class="ai-btns">
             <button type="button" class="btn-primary sm" data-imread>Ler valores</button>
-            <button type="button" class="btn-clear sm" data-imrot title="Girar 90°">⟳ girar</button>
+            ${im.saved ? "" : '<button type="button" class="btn-clear sm" data-imrot title="Girar 90°">⟳ girar</button>'}
+            ${im.saved ? `<a class="link-btn" href="${im.url}" target="_blank" rel="noopener">ampliar</a>` : ""}
             <button type="button" class="link-btn" data-imdel>remover</button>
           </div>
-          <small class="ai-st" data-imst>${im.status || ""}</small>
+          <small class="ai-st" data-imst>${im.status || (im.saved ? "Foto salva com a leitura." : "")}</small>
         </div>
       </div>`;
     }).join("");
@@ -252,7 +256,7 @@
   let srcImg = new Map();
   function loadImg(url) {
     if (srcImg.has(url)) return srcImg.get(url);
-    const p = new Promise((res, rej) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => rej(new Error("Imagem inválida.")); i.src = url; });
+    const p = new Promise((res, rej) => { const i = new Image(); if (/^https?:/.test(url)) i.crossOrigin = "anonymous"; i.onload = () => res(i); i.onerror = () => rej(new Error("Imagem inválida.")); i.src = url; });
     srcImg.set(url, p); return p;
   }
   async function prepare(im, mode) {
@@ -405,7 +409,20 @@
   }
 
   /* ---------- salvar ---------- */
-  $("#absSave").addEventListener("click", () => {
+  // prepara a foto para guardar: aplica a rotação e reduz o tamanho (JPEG)
+  async function photoData(im, max) {
+    const img = await loadImg(im.url);
+    const rot = im.rot % 180 !== 0, w = rot ? img.height : img.width, h = rot ? img.width : img.height;
+    const k = Math.min(1, max / Math.max(w, h));
+    const cv = document.createElement("canvas"); cv.width = Math.round(w * k); cv.height = Math.round(h * k);
+    const g = cv.getContext("2d");
+    g.translate(cv.width / 2, cv.height / 2); g.rotate((im.rot * Math.PI) / 180);
+    g.drawImage(img, (-img.width * k) / 2, (-img.height * k) / 2, img.width * k, img.height * k);
+    return cv.toDataURL("image/jpeg", 0.82);
+  }
+  let saving = false;
+  $("#absSave").addEventListener("click", async () => {
+    if (saving) return;
     if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
     if (!rec) return H().toast("Escolha o plaqueamento.", true);
     const bad = vals.filter((v) => v !== "" && parseVal(v) === null).length;
@@ -430,6 +447,29 @@
       abs,
     };
     if (calc && calc.summary) r.summary.push(...calc.summary);
+    // fotos: as novas são enviadas para o Drive (online) ou guardadas reduzidas (modo local)
+    const btn = $("#absSave"), btnTxt = btn.lastChild.textContent;
+    const online = window.Bank && window.Bank.online && window.Bank.online();
+    try {
+      saving = true;
+      const out = [];
+      for (let k = 0; k < imgs.length; k++) {
+        const im = imgs[k];
+        let url = im.saved ? im.url : null;
+        if (!url) {
+          btn.lastChild.textContent = ` Enviando foto ${k + 1} de ${imgs.length}…`;
+          const data = await photoData(im, online ? 1600 : 700);
+          url = online ? await window.Bank.uploadImage(data, `Leitura ${rec.lin || ""} ${date}`.trim()) : data;
+        }
+        out.push({ url, part: im.part, r0: im.r0, c0: im.c0, nr: im.nr, nc: im.nc });
+      }
+      if (out.length) abs.imgs = out;
+    } catch (err) {
+      btn.lastChild.textContent = btnTxt; saving = false;
+      return H().toast("Não foi possível enviar as fotos: " + esc(err.message || err) + ". Tente de novo ou remova as fotos.", true);
+    }
+    btn.lastChild.textContent = btnTxt; saving = false;
+    const wasEdit = !!editId;
     let ok;
     if (editId) {
       const { id, ts, ...patch } = r;
@@ -439,7 +479,12 @@
       ok = H().add(r);
       if (ok) H().toast('Leitura salva no histórico. <a href="#hist">Ver histórico</a>');
     }
-    if (ok) { resetAll(); window.scrollTo({ top: 0, behavior: "smooth" }); }
+    if (ok) { resetAll(); if (wasEdit) location.hash = "#hist"; else window.scrollTo({ top: 0, behavior: "smooth" }); }
+  });
+
+  $("#absCancel").addEventListener("click", () => {
+    if (!confirm("Sair sem salvar? As alterações feitas nesta leitura serão descartadas.")) return;
+    resetAll(); location.hash = "#hist";
   });
 
   /* ---------- grade de valores no histórico ---------- */
@@ -477,13 +522,17 @@
     vals = a.abs.values.map((v) => (v === null || v === undefined ? "" : String(v).replace(".", ",")));
     flag = Array(R * C).fill("");
     $("#absWl").value = a.abs.wl || ""; $("#absCond").value = a.abs.cond || ""; $("#absDate").value = a.data || today();
+    imgs = (a.abs.imgs || []).map((x) => ({ id: uid(), url: x.url, saved: true, rot: 0, part: x.part || "full", r0: x.r0 || 0, c0: x.c0 || 0, nr: x.nr || R, nc: x.nc || C, status: "" }));
+    renderImgs();
     setEdit(id);
     if (window.AbsCalc) window.AbsCalc.set(a.abs.an || null);
     renderGrid();
   }
+  const photosHtml = (a) => (a && a.imgs && a.imgs.length ? `<div class="hphotos"><div class="hmap-title mono">FOTOS DA LEITURA</div><div class="hphotos-row">${a.imgs.map((x, k) => `<a href="${esc(x.url)}" target="_blank" rel="noopener" title="Foto ${k + 1}"><img src="${esc(x.url)}" alt="Foto ${k + 1} da leitura" loading="lazy" /></a>`).join("")}</div></div>` : "");
   window.AbsState = () => ({ rec, R, C, vals: vals.map(parseVal), editId });
   window.AbsView = {
     gridHtml,
+    photosHtml,
     load(id) {
       if (!canEdit()) { pendingOpen = "load:" + id; if (window.Auth) window.Auth.ask(); return; }
       goAbs();

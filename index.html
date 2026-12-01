@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=DM+Serif+Display&family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
   <link rel="icon" type="image/webp" href="logo-fo-preto.webp" />
-  <link rel="stylesheet" href="styles.css?v=20261201h" />
+  <link rel="stylesheet" href="styles.css?v=20261201i" />
 </head>
 <body>
   <div class="app" data-view="home">
@@ -675,7 +675,7 @@
           </button>
           <button class="back mono" data-go="hist">histórico</button>
         </div>
-        <h2 class="page-title">Leitura de absorbância</h2>
+        <h2 class="page-title" id="absTitle">Leitura de absorbância</h2>
         <p class="page-sub">Citotoxicidade · escolha o plaqueamento, envie as fotos da leitora e confira os valores.</p>
 
         <div class="locked-note abs-lock">
@@ -758,6 +758,7 @@
               <svg viewBox="0 0 24 24" fill="none"><path d="M5 4h11l3 3v13H5z M8 4v5h7V4 M8 20v-6h8v6" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></svg>
               Salvar leitura no histórico
             </button>
+            <button type="button" class="btn-clear abs-cancel" id="absCancel" hidden>Voltar sem salvar</button>
             <span class="hint">Salva os valores e as análises (partes da placa, nomes e letras) para rever depois.</span>
           </div>
         </div>
@@ -1117,17 +1118,17 @@
     </form>
   </div>
 
-  <script src="config.js?v=20261201h"></script>
-  <script src="auth.js?v=20261201h"></script>
-  <script src="data-seed.js?v=20261201h"></script>
-  <script src="bank.js?v=20261201h"></script>
-  <script src="app.js?v=20261201h"></script>
-  <script src="sub.js?v=20261201h"></script>
-  <script src="plate.js?v=20261201h"></script>
-  <script src="plate-map.js?v=20261201h"></script>
-  <script src="distrib.js?v=20261201h"></script>
-  <script src="history.js?v=20261201h"></script>
-  <script src="abs.js?v=20261201h"></script>
-  <script src="abs-calc.js?v=20261201h"></script>
+  <script src="config.js?v=20261201i"></script>
+  <script src="auth.js?v=20261201i"></script>
+  <script src="data-seed.js?v=20261201i"></script>
+  <script src="bank.js?v=20261201i"></script>
+  <script src="app.js?v=20261201i"></script>
+  <script src="sub.js?v=20261201i"></script>
+  <script src="plate.js?v=20261201i"></script>
+  <script src="plate-map.js?v=20261201i"></script>
+  <script src="distrib.js?v=20261201i"></script>
+  <script src="history.js?v=20261201i"></script>
+  <script src="abs.js?v=20261201i"></script>
+  <script src="abs-calc.js?v=20261201i"></script>
 </body>
 </html>
