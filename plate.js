@@ -198,6 +198,15 @@
 
   // usado pelo mapa da placa
   window.PlateGroups = () => groups.map((g, i) => ({ L: LET[i], cells: bigOf(g.cells), wells: bigOf(g.wells), vol: decOf(g.vol), ctrl: bigOf(g.ctrl) || 0 }));
+  // estado para salvar/reabrir registros
+  window.PlateDgState = {
+    get: () => ({ mode: view.dataset.pmode, groups: groups.map((g) => ({ ...g })) }),
+    set(s) {
+      if (!s) return;
+      if (Array.isArray(s.groups) && s.groups.length) groups = s.groups.map((g) => ({ cells: g.cells || "", wells: g.wells || "", vol: g.vol || "", ctrl: g.ctrl ?? "" }));
+      render(); setMode(s.mode === "multi" ? "multi" : "single");
+    },
+  };
   view.dataset.pmode = "single";
   render();
 })();

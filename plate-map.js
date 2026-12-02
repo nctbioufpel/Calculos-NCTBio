@@ -315,6 +315,46 @@
   view.addEventListener("click", (e) => { if (e.target.closest("[data-pmode], #btnAddDg, [data-dgdel], [data-clear='plate']")) later(); });
   document.addEventListener("viewchange", (e) => { if (e.detail === "plate") later(); });
 
-  window.PlateMap = { update: render };
+  // estado para salvar/reabrir registros
+  function syncButtons() {
+    document.querySelectorAll("#pfPbsMode [data-pbs]").forEach((x) => x.classList.toggle("on", x.dataset.pbs === pbsMode));
+    document.querySelectorAll("#pfLayout [data-lay]").forEach((x) => x.classList.toggle("on", x.dataset.lay === layoutMode));
+  }
+  function getState() {
+    return {
+      format: $("#pfFormat") ? $("#pfFormat").value : "auto", pbsMode, layoutMode,
+      pbsCols: [...pbsCols], pbsRows: [...pbsRows], blankCols: [...blankCols], ctrlCols: [...ctrlCols], colNames: { ...colNames },
+    };
+  }
+  function setState(s) {
+    if (!s) return;
+    if ($("#pfFormat")) $("#pfFormat").value = s.format || "auto";
+    pbsMode = s.pbsMode || "edge"; layoutMode = s.layoutMode || "seq";
+    const fill = (set, arr) => { set.clear(); (arr || []).forEach((x) => set.add(x)); };
+    fill(pbsCols, s.pbsCols); fill(pbsRows, s.pbsRows); fill(blankCols, s.blankCols); fill(ctrlCols, s.ctrlCols);
+    Object.keys(colNames).forEach((k) => delete colNames[k]); Object.assign(colNames, s.colNames || {});
+    namesSig = ""; syncButtons(); render();
+  }
+  // registros antigos (sem estado salvo): deduz a configuração a partir do mapa da placa
+  function fromMap(m) {
+    if (!m || !m.wells || !FORMATS[m.f]) return;
+    const [R, C] = FORMATS[m.f], at = (r, c) => m.wells[r * C + c] || {};
+    const pbsSet = new Set(); m.wells.forEach((w, i) => { if (w.t === "pbs") pbsSet.add(i); });
+    let mode = "custom";
+    if (!pbsSet.size) mode = "none";
+    else if (m.f >= 24) { let edge = true; for (let r = 0; r < R; r++) for (let c = 0; c < C; c++) { if (isEdge(m.f, r, c) !== pbsSet.has(r * C + c)) edge = false; } if (edge) mode = "edge"; }
+    const s = { format: String(m.f), pbsMode: mode, layoutMode: "seq", pbsCols: [], pbsRows: [], blankCols: [], ctrlCols: [], colNames: {} };
+    if (mode === "custom") {
+      for (let c = 0; c < C; c++) { let all = true; for (let r = 0; r < R; r++) if (at(r, c).t !== "pbs") all = false; if (all) s.pbsCols.push(c + 1); }
+      for (let r = 0; r < R; r++) { let all = true; for (let c = 0; c < C; c++) if (at(r, c).t !== "pbs") all = false; if (all) s.pbsRows.push(ROWS[r]); }
+    }
+    for (let c = 0; c < C; c++) {
+      let bl = false, ct = false;
+      for (let r = 0; r < R; r++) { const w = at(r, c); if (w.t === "blank") bl = true; if (w.t === "ctl") ct = true; if (w.t === "cell" && w.s) s.colNames[c + 1] = w.s; }
+      if (bl) s.blankCols.push(c + 1); if (ct) s.ctrlCols.push(c + 1);
+    }
+    setState(s);
+  }
+  window.PlateMap = { update: render, getState, setState, fromMap };
   render();
 })();

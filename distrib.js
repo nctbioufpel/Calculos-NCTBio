@@ -271,6 +271,20 @@
     setTimeout(refresh, 0);
   }));
 
+  // estado para salvar/reabrir registros
+  window.PlateLeftState = {
+    get: () => ({ mode, flasks: flasks.map((f) => ({ ...f })), cryoOn, cryoN, cryoMode, cryoVol, cryoVols: cryoVols.slice() }),
+    set(s) {
+      if (!s) return;
+      mode = s.mode === "yes" ? "yes" : "no";
+      flasks = Array.isArray(s.flasks) && s.flasks.length ? s.flasks.map((f) => ({ size: f.size || "M", cells: f.cells || "" })) : [{ size: "M", cells: "" }];
+      cryoOn = !!s.cryoOn; cryoN = s.cryoN || ""; cryoMode = s.cryoMode || "equal"; cryoVol = s.cryoVol || DEF_VOL; cryoVols = (s.cryoVols || []).slice();
+      $$("#luMode [data-lu]").forEach((x) => x.classList.toggle("on", x.dataset.lu === mode));
+      body.hidden = mode !== "yes";
+      if (mode === "yes") build();
+      refresh();
+    },
+  };
   // usado pelo histórico
   window.PlateLeftUse = () => (mode === "yes" && source() ? lastRows : []);
   refresh();

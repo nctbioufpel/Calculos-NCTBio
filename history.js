@@ -158,6 +158,110 @@
   }
   const who = (type) => { const row = $(`.who-row[data-who="${type === "plate" ? "count" : type}"]`); return row ? { lin: $(".who-line", row).value, pes: $(".who-person", row).value } : { lin: "", pes: "" }; };
 
+  /* ---------- estado das telas (para reabrir o registro na tela original) ---------- */
+  const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  function captureForm(type) {
+    if (type !== "count" && type !== "plate") return null;
+    const f = { v: 1, count: { q: $$("[data-c]").map((i) => i.value), vol: v("#cVol") } };
+    if (type === "plate") {
+      f.plate = { cells: v("#pCells"), wells: v("#pWells"), wvol: v("#pWellVol"), resusp: v("#pResusp"), ctrlOn: !!($("#pCtrlOn") && $("#pCtrlOn").checked), ctrl: v("#pCtrl") };
+      if (window.PlateDgState) f.dg = window.PlateDgState.get();
+      if (window.PlateMap && window.PlateMap.getState) f.pm = window.PlateMap.getState();
+      if (window.PlateLeftState) f.lu = window.PlateLeftState.get();
+    }
+    return f;
+  }
+  // registros antigos (sem estado salvo): recupera os valores a partir dos detalhes
+  function formFromDetails(r) {
+    const det = r.details || [];
+    const d = (k) => { const x = det.find(([a, b]) => a === k && b !== null); return x ? String(x[1]) : ""; };
+    const mlOff = (x) => (x || "").replace(/\s*mL$/, "").trim();
+    const f = { v: 0, count: { q: d("Quadrantes").split("·").map((x) => x.trim()).map((x) => (x === "—" ? "" : x)), vol: d("Volume no falcon") === "—" ? "" : mlOff(d("Volume no falcon")) } };
+    if (r.type === "plate") {
+      const multi = det.some(([k, b]) => b === null && /várias densidades/.test(k));
+      f.plate = { cells: d("Células por poço"), wells: d("Nº de poços"), wvol: mlOff(d("Volume por poço")), resusp: mlOff(d("Volume da solução-mãe")), ctrlOn: !!d("Poços controle"), ctrl: d("Poços controle") };
+      if (multi) {
+        const groups = det.filter(([k, b]) => b !== null && /^Densidade [A-Z]$/.test(k)).map(([, b]) => {
+          const m = /^([\d.]+) células · ([\d,]+) mL\/poço · (\d+) poços(?: \((\d+) controle\))?/.exec(b) || [];
+          return { cells: m[1] || "", vol: m[2] || "", wells: m[3] || "", ctrl: m[4] || "" };
+        });
+        f.dg = { mode: "multi", groups };
+      } else f.dg = { mode: "single" };
+    }
+    return f;
+  }
+  function clearForms() { $$('[data-clear="count"], [data-clear="plate"]').forEach((b) => b.click()); }
+  async function applyForm(f, r) {
+    clearForms();
+    await wait(40);
+    const setv = (el, val, ev = "input") => { if (!el) return; el.value = val ?? ""; el.dispatchEvent(new Event(ev, { bubbles: true })); };
+    $$("[data-c]").forEach((i, k) => setv(i, (f.count.q || [])[k] || ""));
+    setv($("#cVol"), f.count.vol);
+    if (r.type === "plate" && f.plate) {
+      setv($("#pResusp"), f.plate.resusp); setv($("#pCells"), f.plate.cells); setv($("#pWells"), f.plate.wells); setv($("#pWellVol"), f.plate.wvol);
+      if ($("#pCtrlOn")) { $("#pCtrlOn").checked = !!f.plate.ctrlOn; $("#pCtrlOn").dispatchEvent(new Event("change", { bubbles: true })); setv($("#pCtrl"), f.plate.ctrl); }
+      if (f.dg && window.PlateDgState) window.PlateDgState.set(f.dg);
+      await wait(40);
+      if (f.pm && window.PlateMap.setState) window.PlateMap.setState(f.pm);
+      else if (r.map && window.PlateMap.fromMap) window.PlateMap.fromMap(r.map);
+      await wait(60);
+      if (f.lu && window.PlateLeftState) window.PlateLeftState.set(f.lu);
+      await wait(60);
+    }
+    fillWho();
+    const row = $('.who-row[data-who="count"]');
+    if (row) { const sl = $(".who-line", row), sp = $(".who-person", row); if (r.lin) sl.value = r.lin; if (r.pes) sp.value = r.pes; }
+    document.activeElement && document.activeElement.blur && document.activeElement.blur();
+  }
+  const mapSig = () => JSON.stringify(window.PlateMapData ? window.PlateMapData() : null);
+  let recEdit = null, pendingRecEdit = null;
+  async function startRecEdit(id) {
+    if (!canEdit()) { pendingRecEdit = id; if (window.Auth) window.Auth.ask(); return; }
+    const r = load().find((x) => x.id === id);
+    if (!r) return;
+    if (recEdit && recEdit.id !== id && !confirm("Outro registro está em edição. Descartar as alterações dele?")) return;
+    recEdit = { id, type: r.type, rec: r, sig: null };
+    location.hash = "#" + (r.type === "plate" ? "plate" : "count");
+    await wait(30);
+    await applyForm(r.form || formFromDetails(r), r);
+    await wait(80);
+    recEdit.sig = mapSig();
+    showEditBars();
+    window.scrollTo(0, 0);
+    if (!r.form) toast("Registro antigo: os campos foram recuperados dos dados salvos. Confira antes de salvar.", true);
+  }
+  function endRecEdit(go) {
+    recEdit = null; showEditBars(); clearForms();
+    if (go) location.hash = "#hist";
+  }
+  function showEditBars() {
+    document.querySelector(".app").classList.toggle("rec-editing", !!recEdit);
+    $$(".view-count, .view-plate").forEach((view) => {
+      let bar = $(".rec-edit-bar", view);
+      if (!bar) {
+        bar = document.createElement("div"); bar.className = "rec-edit-bar";
+        const back = $(".back", view), title = $(".page-title", view);
+        if (title) title.insertAdjacentElement("beforebegin", bar);
+        else if (back) (back.parentElement !== view ? back.parentElement : back).insertAdjacentElement("afterend", bar);
+        else view.prepend(bar);
+      }
+      bar.hidden = !recEdit;
+      if (!recEdit) return;
+      const r = recEdit.rec;
+      const hint = recEdit.type === "plate" ? (view.classList.contains("view-count") ? "Altere a contagem aqui; o plaqueamento continua na tela seguinte." : "A contagem deste registro está na tela de Contagem.") : "";
+      bar.innerHTML = `<div class="reb-txt"><b>Editando registro</b><span>${esc(TYPES[r.type])} · ${fmtDate(r.data)}${r.lin ? " · " + esc(r.lin) : ""}${r.pass ? " P" + esc(r.pass) : ""}</span>${hint ? `<small>${hint}</small>` : ""}</div>
+        <div class="reb-act"><button type="button" class="btn-save" data-rec-save>Salvar alterações</button><button type="button" class="btn-clear" data-rec-cancel>Voltar sem salvar</button></div>`;
+    });
+  }
+  document.addEventListener("click", (e) => {
+    if (e.target.closest("[data-rec-save]") && recEdit) openSave(recEdit.type, true);
+    if (e.target.closest("[data-rec-cancel]") && recEdit) { if (confirm("Sair sem salvar? As alterações feitas neste registro serão descartadas.")) endRecEdit(true); }
+  });
+  if (window.Auth) window.Auth.onChange((m) => {
+    if (m === "edit" && pendingRecEdit) { const id = pendingRecEdit; pendingRecEdit = null; setTimeout(() => startRecEdit(id), 50); }
+    else if (m !== "edit") pendingRecEdit = null;
+  });
+
   /* ---------- diálogo de salvar ---------- */
   const modal = $("#hsModal");
   let pending = null;
@@ -169,9 +273,9 @@
     if (m === "edit" && pendingType) { const tp = pendingType; pendingType = null; setTimeout(() => openSave(tp), 50); }
     else pendingType = null;
   });
-  function openSave(type) {
+  function openSave(type, isEdit) {
     if (!canEdit()) {                       // pede a senha; após entrar, abre o salvamento sozinho
-      pendingType = type;
+      pendingType = isEdit ? null : type;
       if (window.Auth) window.Auth.ask();
       return;
     }
@@ -179,8 +283,8 @@
     const r = COLLECT[type]();
     r.map = plateMap;
     if (r.err) { toast(r.err, true); return; }
-    pending = { type, ...r };
-    $("#hsTitle").textContent = `Salvar ${TYPES[type].toLowerCase()} no histórico`;
+    pending = { type, ...r, form: captureForm(type), editId: isEdit && recEdit ? recEdit.id : null };
+    $("#hsTitle").textContent = pending.editId ? "Salvar alterações do registro" : `Salvar ${TYPES[type].toLowerCase()} no histórico`;
     $("#hsSum").innerHTML = r.S.map(([k, val]) => `<span><em>${esc(k)}</em>${esc(val)}</span>`).join("");
     const B = window.Bank;
     fillSel($("#hrLine"), B ? B.lines().map((l) => l.nome) : [], "— não informar —");
@@ -188,6 +292,12 @@
     const w = who(type);
     $("#hrLine").value = w.lin; $("#hrPerson").value = w.pes;
     $("#hrDate").value = today(); $("#hrPass").value = ""; $("#hrObs").value = ""; $("#hsMsg").textContent = "";
+    if (pending.editId) {
+      const er = recEdit.rec;
+      const ensure = (sel, val) => { if (val && ![...sel.options].some((o) => o.value === val)) sel.insertAdjacentHTML("beforeend", `<option>${esc(val)}</option>`); sel.value = val || ""; };
+      ensure($("#hrLine"), w.lin || er.lin); ensure($("#hrPerson"), w.pes || er.pes);
+      $("#hrDate").value = er.data || today(); $("#hrPass").value = er.pass || ""; $("#hrObs").value = er.obs || "";
+    }
     modal.hidden = false;
   }
   const closeSave = () => { modal.hidden = true; pending = null; };
@@ -207,6 +317,17 @@
       summary: pending.S, details: pending.D,
     };
     if (pending.map) rec.map = pending.map;
+    if (pending.form) rec.form = pending.form;
+    if (pending.editId) {
+      const { id, ts, type, ...patch } = rec;
+      // mapa: se a configuração da placa não mudou, mantém o mapa salvo (preserva ajustes feitos nele)
+      if (recEdit.rec.map && mapSig() === recEdit.sig) patch.map = recEdit.rec.map;
+      patch.editadoEm = new Date().toISOString();
+      if (!updRec(pending.editId, patch)) return;
+      closeSave(); endRecEdit(true); render();
+      toast(`${TYPES[type]}: alterações salvas no histórico.`);
+      return;
+    }
     if (!addRec(rec)) return;
     closeSave();
     render();
@@ -401,6 +522,7 @@
       const id = ed.dataset.hedit;
       const er = load().find((x) => x.id === id);
       if (er && er.type === "abs" && er.abs && window.AbsView) { window.AbsView.load(id); return; }   // leitura: edita na própria tela de citotoxicidade
+      if (er && (er.type === "count" || er.type === "plate")) { startRecEdit(id); return; }              // contagem/plaqueamento: reabre a tela original
       if (!canEdit()) { pendingEdit = id; if (window.Auth) window.Auth.ask(); return; }
       editing = editing === id ? null : id; emap = null; emapId = null; render(); return;
     }

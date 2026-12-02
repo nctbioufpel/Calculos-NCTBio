@@ -1324,3 +1324,12 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .hphotos-row { display: flex; flex-wrap: wrap; gap: 8px; }
 .hphotos-row img { width: 120px; height: 90px; object-fit: cover; border-radius: 6px; border: 1px solid var(--card-border); display: block; }
 .abs-cancel[hidden] { display: none; }
+/* edição de registro de contagem/plaqueamento na tela original */
+.rec-edit-bar { position: sticky; top: 8px; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px 18px; flex-wrap: wrap;
+  background: #fff6dc; border: 1px solid #e8c45a; border-radius: 10px; padding: 10px 14px; margin: 4px 0 14px; box-shadow: 0 4px 14px rgba(16,48,44,.10); }
+.rec-edit-bar[hidden] { display: none; }
+.reb-txt { display: flex; flex-direction: column; gap: 2px; font-size: 11px; color: #5c4300; }
+.reb-txt b { font-size: 13px; color: #3f2e00; }
+.reb-txt small { font-size: 10px; color: #7a5c10; }
+.reb-act { display: flex; gap: 8px; flex-wrap: wrap; }
+.app.rec-editing [data-hsave="count"], .app.rec-editing [data-hsave="plate"] { display: none; }
