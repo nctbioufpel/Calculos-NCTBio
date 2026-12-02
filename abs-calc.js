@@ -137,7 +137,7 @@
   /* ================= estado ================= */
   let an = [];
   const allWells = () => { const s = S(); return s.rec ? s.rec.map.wells.map((w, i) => (["cell", "ctl", "blank"].includes(w.t) ? i : -1)).filter((i) => i >= 0) : []; };
-  function newAn(sel) { return { id: uid(), name: "Análise " + (an.length + 1), sel: sel || allWells(), blank: "", names: {}, letters: {}, excl: [], ymax: 170, title: "", color: "azul", xlab: "Grupos" }; }
+  function newAn(sel) { return { id: uid(), name: "Análise " + (an.length + 1), sel: sel || allWells(), blank: "", names: {}, letters: {}, excl: [], cvmax: 50, ymax: 170, title: "", color: "azul", xlab: "Grupos" }; }
 
   // detecta duplicatas pela posição dos controles (CC): blocos de colunas ou de linhas
   function blocks() {
@@ -193,6 +193,7 @@
     const blankAuto = blankWells.length ? blankWells.reduce((s, v) => s + v, 0) / blankWells.length : 0;
     const blankMan = num(a.blank);
     const blank = blankMan !== null ? blankMan : blankAuto;
+    const cvmax = num(a.cvmax) !== null ? num(a.cvmax) : 50;
     const G = [...groups.values()].sort((x, y) => x.cc - y.cc);
     G.forEach((g) => {
       g.label = (a.names[g.key] || "").trim() || g.def;
@@ -201,7 +202,7 @@
       g.mean = g.n ? g.v.reduce((s, x) => s + x, 0) / g.n : null;
       g.sd = g.n > 1 ? Math.sqrt(g.v.reduce((s, x) => s + (x - g.mean) ** 2, 0) / (g.n - 1)) : null;
       g.cv = g.sd !== null && g.mean > 0 ? g.sd / g.mean : g.sd !== null ? Infinity : null;
-      g.warn = g.cv !== null && g.cv > 0.5;   // DP acima da metade da média
+      g.warn = g.cv !== null && g.cv * 100 > cvmax;   // CV (DP ÷ média do grupo) acima do limite escolhido
       // poço mais afastado da mediana (sugestão de discrepante)
       g.sus = null;
       if (g.warn && g.n >= 3) {
@@ -243,7 +244,7 @@
       }
     }
     G.forEach((g) => (g.letter = a.letters[g.key] !== undefined ? a.letters[g.key] : g.auto || ""));
-    return { warnN: G.filter((g) => g.warn).length, exN: ex.size, G, blank, blankAuto, blankN: blankWells.length, blankFrom, blankMan, stats, hasCC: ccs.length > 0, multiD };
+    return { cvmax, warnN: G.filter((g) => g.warn).length, exN: ex.size, G, blank, blankAuto, blankN: blankWells.length, blankFrom, blankMan, stats, hasCC: ccs.length > 0, multiD };
   }
 
   /* ================= gráfico ================= */
@@ -333,23 +334,24 @@
       const open = g.warn || openRows.has(a.id + g.key);
       const chips = g.items.map((x) => `<button type="button" class="ac-chip${x.ex ? " ex" : ""}${x.i === g.sus ? " sus" : ""}" data-ex="${x.i}" title="${x.ex ? "Incluir de volta" : "Excluir este poço"}">${rec.map.wells[x.i].id} <b>${nf(x.v, 3)}</b></button>`).join("");
       return `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}">
-        <td>${g.warn ? '<span class="ac-alert" title="DP maior que a metade da média">⚠</span>' : ""}<input class="ac-name" data-name="${esc(g.key)}" value="${esc(g.label)}" placeholder="${esc(g.def)}" /></td>
-        <td>${g.n}${g.items.length > g.n ? `<small class="ac-exn">/${g.items.length}</small>` : ""}</td><td>${nf(g.mean, 3)}</td><td>${nf(g.sd, 3)}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td>
+        <td>${g.warn ? '<span class="ac-alert" title="CV acima do limite">⚠</span>' : ""}<input class="ac-name" data-name="${esc(g.key)}" value="${esc(g.label)}" placeholder="${esc(g.def)}" /></td>
+        <td>${g.n}${g.items.length > g.n ? `<small class="ac-exn">/${g.items.length}</small>` : ""}</td><td>${nf(g.mean, 3)}</td><td>${nf(g.sd, 3)}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td>
         <td><input class="ac-let" data-let="${esc(g.key)}" value="${esc(g.letter)}" maxlength="6" /></td>
         <td><button type="button" class="link-btn" data-rowopen="${esc(g.key)}">${open ? "fechar" : "poços"}</button></td></tr>
-        ${open ? `<tr class="ac-wrow${g.warn ? " warn" : ""}"><td colspan="8">
-          ${g.warn ? `<span class="ac-wmsg">⚠ Desvio padrão maior que a metade da média (DP = ${nf(g.cv * 100, 0)} % da média). Confira e exclua os poços discrepantes${g.sus !== null ? " — o mais afastado está destacado" : ""}:</span>` : '<span class="ac-wmsg ok">Clique num poço para excluí-lo do cálculo (clique de novo para incluir):</span>'}
+        ${open ? `<tr class="ac-wrow${g.warn ? " warn" : ""}"><td colspan="9">
+          ${g.warn ? `<span class="ac-wmsg">⚠ CV de ${nf(g.cv * 100, 1)} %, acima do limite de ${nf(res.cvmax, 0)} %. Confira e exclua os poços discrepantes${g.sus !== null ? " — o mais afastado está destacado" : ""}:</span>` : '<span class="ac-wmsg ok">Clique num poço para excluí-lo do cálculo (clique de novo para incluir):</span>'}
           <div class="ac-chips">${chips}</div></td></tr>` : ""}`;
     }).join("");
     const st = res.stats;
     return `
       <div class="ac-blank"><span>${b}</span>
-        <label>usar outro valor <input class="ac-bman" data-f="blank" value="${esc(a.blank)}" placeholder="auto" inputmode="decimal" /></label></div>
-      ${res.warnN ? `<p class="ac-warn big">⚠ ${res.warnN === 1 ? "1 grupo tem" : res.warnN + " grupos têm"} desvio padrão acima da metade da média. Veja os poços do grupo destacado e exclua as leituras discrepantes.</p>` : ""}
+        <label>usar outro valor <input class="ac-bman" data-f="blank" value="${esc(a.blank)}" placeholder="auto" inputmode="decimal" /></label>
+        <label title="CV = desvio padrão ÷ média do grupo (já sem o blank)">alertar quando CV &gt; <input class="ac-bman ac-cvmax" data-f="cvmax" value="${esc(a.cvmax ?? 50)}" inputmode="decimal" /> %</label></div>
+      ${res.warnN ? `<p class="ac-warn big">⚠ ${res.warnN === 1 ? "1 grupo tem" : res.warnN + " grupos têm"} CV acima de ${nf(res.cvmax, 0)} %. Veja os poços do grupo destacado e exclua as leituras discrepantes.</p>` : ""}
       ${res.exN ? `<p class="ac-exinfo">${res.exN} ${res.exN === 1 ? "poço excluído" : "poços excluídos"} desta análise. <button type="button" class="link-btn" data-exall>incluir todos de volta</button></p>` : ""}
       ${res.hasCC ? "" : '<p class="ac-warn">Esta parte da placa não tem poços de Controle Celular (CC); a viabilidade não pode ser calculada.</p>'}
       <div class="ac-tw"><table class="ac-t">
-        <thead><tr><th>Grupo (nome no gráfico)</th><th>n</th><th>Abs. média<small>− blank</small></th><th>DP</th><th>Viabilidade %</th><th>DP %</th><th>Letra</th><th></th></tr></thead>
+        <thead><tr><th>Grupo (nome no gráfico)</th><th>n</th><th>Abs. média<small>− blank</small></th><th>DP</th><th>Viabilidade %</th><th>DP %</th><th title="Coeficiente de variação = DP ÷ média do grupo">CV %</th><th>Letra</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
       <div class="ac-stat">${st ? `ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, <b>p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)}</b>${st.p < 0.05 ? " — há diferença entre os grupos." : " — sem diferença significativa entre os grupos."}
         Letras pelo teste de Tukey (p &lt; 0,05): grupos com a mesma letra não diferem entre si.
@@ -440,7 +442,7 @@
     const t = e.target, a = t.closest("[data-an]") && anOf(t); if (!a) return;
     if (t.dataset.f) {
       a[t.dataset.f] = t.value;
-      if (t.dataset.f === "blank") { refreshCard(a); const n = list.querySelector(`[data-an="${a.id}"] [data-f="blank"]`); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
+      if (t.dataset.f === "blank" || t.dataset.f === "cvmax") { const f = t.dataset.f; refreshCard(a); const n = list.querySelector(`[data-an="${a.id}"] [data-f="${f}"]`); n.focus(); n.setSelectionRange(n.value.length, n.value.length); }
       else redraw(a);
       return;
     }
@@ -501,8 +503,8 @@
     const res = cache.get(a.id) || compute(a); if (!res) return;
     const n3 = (v) => (v === null || !isFinite(v) ? "" : v.toFixed(3).replace(".", ",")), n1 = (v) => (v === null || !isFinite(v) ? "" : v.toFixed(2).replace(".", ","));
     const q = (t) => `"${String(t).replace(/"/g, '""')}"`;
-    const L = [[q(a.name)], [q("Blank usado"), n3(res.blank)], [], ["Grupo", "n", "Abs. média (− blank)", "DP", "Viabilidade %", "DP %", "Letra", "Valores (− blank)", "Poços excluídos"].map(q)];
-    res.G.forEach((g) => L.push([q(g.label), g.n, n3(g.mean), n3(g.sd), n1(g.pct), n1(g.sdp), q(g.letter), q(g.v.map((x) => x.toFixed(3).replace(".", ",")).join(" ; ")), q(g.items.filter((x) => x.ex).map((x) => S().rec.map.wells[x.i].id).join(", "))]));
+    const L = [[q(a.name)], [q("Blank usado"), n3(res.blank)], [q("Limite de CV para alerta (%)"), n1(res.cvmax)], [], ["Grupo", "n", "Abs. média (− blank)", "DP", "Viabilidade %", "DP %", "CV %", "Letra", "Valores (− blank)", "Poços excluídos"].map(q)];
+    res.G.forEach((g) => L.push([q(g.label), g.n, n3(g.mean), n3(g.sd), n1(g.pct), n1(g.sdp), g.cv === null || !isFinite(g.cv) ? "" : n1(g.cv * 100), q(g.letter), q(g.v.map((x) => x.toFixed(3).replace(".", ",")).join(" ; ")), q(g.items.filter((x) => x.ex).map((x) => S().rec.map.wells[x.i].id).join(", "))]));
     if (res.stats) {
       L.push([], [q("ANOVA de uma via"), q(`F(${res.stats.d1}, ${res.stats.d2})`), n3(res.stats.F), q("p"), res.stats.p.toFixed(4).replace(".", ",")], [q("Tukey"), q("Grupo 1"), q("Grupo 2"), q("p")]);
       res.stats.pairs.forEach(([x, y, p]) => L.push(["", q(x), q(y), p.toFixed(4).replace(".", ",")]));
@@ -521,7 +523,7 @@
       an.forEach((a) => {
         const res = compute(a); if (!res) return;
         details.push([`Viabilidade · ${a.name}`, null], ["Blank subtraído", nf(res.blank, 3)]);
-        res.G.forEach((g) => { if (g.pct !== null) { details.push([g.label, `${nf(g.pct, 1)} % ± ${nf(g.sdp, 1)}${g.letter ? "  (" + g.letter + ")" : ""}  · n = ${g.n}${g.warn ? "  ⚠ DP > 50 % da média" : ""}`]); } });
+        res.G.forEach((g) => { if (g.pct !== null) { details.push([g.label, `${nf(g.pct, 1)} % ± ${nf(g.sdp, 1)}${g.letter ? "  (" + g.letter + ")" : ""}  · n = ${g.n}${g.cv !== null && isFinite(g.cv) ? " · CV " + nf(g.cv * 100, 1) + " %" : ""}${g.warn ? "  ⚠ acima do limite de " + nf(res.cvmax, 0) + " %" : ""}`]); } });
         if ((a.excl || []).length) details.push(["Poços excluídos", a.excl.map((i) => S().rec.map.wells[i].id).join(", ")]);
         if (res.stats) details.push(["ANOVA", `F(${res.stats.d1}, ${res.stats.d2}) = ${nf(res.stats.F, 2)} · p ${res.stats.p < 0.001 ? "< 0,001" : "= " + nf(res.stats.p, 3)}`]);
         viab.push(a);
@@ -532,7 +534,7 @@
     resultsHtml(abs, plate) {
       if (!abs || !Array.isArray(abs.an) || !abs.an.length || !plate || !plate.map) return "";
       const ctx = { rec: plate, vals: abs.values.map((v) => (v === null || v === undefined ? null : +v)) };
-      const DEF = { blank: "", names: {}, letters: {}, excl: [], ymax: 170, title: "", color: "azul", xlab: "Grupos" };
+      const DEF = { blank: "", names: {}, letters: {}, excl: [], cvmax: 50, ymax: 170, title: "", color: "azul", xlab: "Grupos" };
       return `<div class="hres">` + abs.an.map((a0) => {
         const a = { ...DEF, ...a0 }, res = compute(a, ctx);
         if (!res) return "";
@@ -545,8 +547,8 @@
           <div class="hres-grid">
             <div class="hres-img"><img src="${img}" alt="Gráfico de viabilidade — ${esc(a.name)}" draggable="false" oncontextmenu="return false" /></div>
             <div>
-              <table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Viabilidade %</th><th>DP %</th><th>Letra</th></tr></thead><tbody>
-              ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? '<span class="ac-alert" title="DP maior que a metade da média">⚠</span>' : ""}${esc(g.label)}</td><td>${g.n}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
+              <table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Viabilidade %</th><th>DP %</th><th>CV %</th><th>Letra</th></tr></thead><tbody>
+              ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? '<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>' : ""}${esc(g.label)}</td><td>${g.n}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
               </tbody></table>
               <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)} · letras pelo teste de Tukey (p &lt; 0,05)` : ""}</p>
             </div>

@@ -1333,3 +1333,7 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .reb-txt small { font-size: 10px; color: #7a5c10; }
 .reb-act { display: flex; gap: 8px; flex-wrap: wrap; }
 .app.rec-editing [data-hsave="count"], .app.rec-editing [data-hsave="plate"] { display: none; }
+.ac-cvmax { width: 46px !important; }
+.ac-t td.cvw { color: #a05a00; font-weight: 700; }
+.ac-t tr.warn { font-size: inherit; padding: 0; background: none; border-radius: 0; }
+.ac-t tr.warn td { font-size: 11px; }
