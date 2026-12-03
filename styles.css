@@ -1351,3 +1351,9 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .pb-sum { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: var(--ink-soft); }
 .pb-sum b { color: var(--ink); font-weight: 600; }
 .pb-hint { font-size: 9.5px; color: var(--muted); line-height: 1.5; }
+.view-plate.not-last-plate #pLeft, .view-plate.not-last-plate #mLeft, .view-plate.not-last-plate #leftUse { display: none !important; }
+.pb-locked .field-line input { color: var(--muted); cursor: not-allowed; }
+.pb-locked .field-line { border-bottom-style: dashed; }
+.pb-rvnote { display: block; margin-top: 6px; font-size: 10px; color: var(--ink-soft); }
+.pb-rvnote[hidden], .pb-lastnote[hidden] { display: none; }
+.pb-lastnote { background: #eef3ec; border: 1px dashed var(--tint-border, #c9d6c5); border-radius: 8px; padding: 10px 12px; font-size: 11px; color: var(--ink); margin: 6px 0 12px; }

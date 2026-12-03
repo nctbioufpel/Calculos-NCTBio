@@ -72,6 +72,7 @@
       ["Volume no falcon", v("#cVol") ? v("#cVol") + " mL" : "—"], ["Células por mL", t("#cPerMl")], ["Total de células no falcon", t("#cTotFal")]);
   }
   let plateMap = null;
+  const lastPlate = () => !window.Plates || !window.Plates.isLast || window.Plates.isLast();   // sobras só no registro da última placa
   const COLLECT = {
     count() {
       if (!has(t("#cTotFal"))) return { err: "Complete a contagem (quadrantes e volume do falcon) antes de salvar." };
@@ -88,7 +89,7 @@
           ["Volume por poço", v("#pWellVol") + " mL"], ["Volume da solução-mãe", v("#pResusp") + " mL"],
           ["Células necessárias", t("#rNeed")], ["Solução de trabalho", t("#rWork")], ["Alíquota da solução-mãe", t("#rAliq")], ["Meio a adicionar", t("#rMedium")]);
         if ($("#pCtrlOn") && $("#pCtrlOn").checked) D.push(["Poços controle", v("#pCtrl")]);
-        if (!$("#pLeft").hidden) D.push(["Células que sobram", t("#pLeftVal")]);
+        if (!$("#pLeft").hidden && lastPlate()) D.push(["Células que sobram", t("#pLeftVal")]);
         S = [["Células/poço", v("#pCells")], ["Poços", v("#pWells")], ["Solução de trabalho", t("#rWork")]];
       } else {
         if (!has(t("#mNeed"))) return { err: "Preencha as densidades antes de salvar." };
@@ -99,11 +100,11 @@
           D.push([txt(ds.querySelector(".ds-head b")), null]);
           $$(".plan-row", ds).forEach((r) => D.push([txt(r.querySelector("span")), txt(r.querySelector("b"))]));
         });
-        if (!$("#mLeft").hidden) D.push(["Células que sobram", t("#mLeftVal")]);
+        if (!$("#mLeft").hidden && lastPlate()) D.push(["Células que sobram", t("#mLeftVal")]);
         S = [["Densidades", gs.map((g) => g.L + ": " + (g.cells || 0).toLocaleString("pt-BR")).join(" · ")], ["Células necessárias", t("#mNeed")]];
       }
       D.push(["Placa", null], ["Formato", t("#plateLabel")], ["Detalhes", t("#plateLegend") || "—"]);
-      const lu = window.PlateLeftUse ? window.PlateLeftUse() : [];
+      const lu = window.PlateLeftUse && lastPlate() ? window.PlateLeftUse() : [];
       if (lu.length) D.push(["Divisão das células que sobram", null], ...lu);
       plateMap = window.PlateMapData ? window.PlateMapData() : null;
       return { D, S };
@@ -167,7 +168,7 @@
       f.plate = { cells: v("#pCells"), wells: v("#pWells"), wvol: v("#pWellVol"), resusp: v("#pResusp"), ctrlOn: !!($("#pCtrlOn") && $("#pCtrlOn").checked), ctrl: v("#pCtrl") };
       if (window.PlateDgState) f.dg = window.PlateDgState.get();
       if (window.PlateMap && window.PlateMap.getState) f.pm = window.PlateMap.getState();
-      if (window.PlateLeftState) f.lu = window.PlateLeftState.get();
+      if (window.PlateLeftState && lastPlate()) f.lu = window.PlateLeftState.get();
       if (window.Plates) { const o = window.Plates.otherNeed(); if (o) f.otherNeed = o; }
       if (batch) f.grp = batch.grp;
     }

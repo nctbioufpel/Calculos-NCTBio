@@ -104,7 +104,24 @@
     return `<div class="pb-sum"><span>${parts}</span>
       <b>Total: ${fmtInt(tot)} células${aliq !== null ? ` · ${fmtDec(aliq)} mL da solução-mãe` : ""}${left !== null ? ` · ${left >= 0 ? `sobram ${fmtInt(left)} células` : `<em class="bad-t">faltam ${fmtInt(-left)} células</em>`}` : ""}</b></div>`;
   }
+  // solução-mãe: só a Placa 1 define o volume; sobras e divisão só aparecem na última placa
+  const rv = $("#pResusp");
+  const rvNote = document.createElement("small"); rvNote.className = "pb-rvnote"; rvNote.hidden = true;
+  if (rv) rv.closest(".field").appendChild(rvNote);
+  const lastNote = document.createElement("div"); lastNote.className = "pb-lastnote"; lastNote.hidden = true;
+  const lu = $("#leftUse"); if (lu) lu.insertAdjacentElement("beforebegin", lastNote);
+  function syncLocks() {
+    const first = cur === 0, last = cur === plates.length - 1;
+    if (rv) { rv.readOnly = !first; rv.tabIndex = first ? 0 : -1; rv.closest(".field").classList.toggle("pb-locked", !first); }
+    rvNote.hidden = first;
+    rvNote.innerHTML = first ? "" : `A solução-mãe é uma só: o volume vem da Placa 1. <button type="button" class="link-btn" data-ptab="0">alterar na Placa 1</button>`;
+    view.classList.toggle("not-last-plate", !last);
+    lastNote.hidden = last;
+    lastNote.innerHTML = last ? "" : `As células que sobram e a divisão em garrafas e criotubos aparecem na última placa, já descontando todas. <button type="button" class="link-btn" data-ptab="${plates.length - 1}">ir para a Placa ${plates.length}</button>`;
+  }
+  [rvNote, lastNote].forEach((el) => el.addEventListener("click", (e) => { const b = e.target.closest("[data-ptab]"); if (b) select(+b.dataset.ptab); }));
   function render() {
+    syncLocks();
     const editing = document.querySelector(".app").classList.contains("rec-editing");
     bar.innerHTML = `
       <div class="pb-row">
@@ -141,6 +158,7 @@
     current: () => cur,
     select: async (i) => { await select(i); await wait(60); },
     otherNeed: () => otherNeed(),
+    isLast: () => cur === plates.length - 1,
     setExtra: (n) => { extra = +n || 0; changed(); render(); },
     render,
   };
