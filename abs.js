@@ -145,7 +145,7 @@
     for (let k = j; k >= 0 && k < R * C; k += step) { n = $(`input[data-ai="${k}"]`); if (n) break; }
     if (n) { n.focus(); n.select(); }
   });
-  $("#absClear").addEventListener("click", () => { if (!confirm("Limpar todos os valores da tabela?")) return; vals = Array(R * C).fill(""); flag = Array(R * C).fill(""); renderGrid(); });
+  $("#absClear").addEventListener("click", () => { vals = Array(R * C).fill(""); flag = Array(R * C).fill(""); renderGrid(); });
 
   /* ---------- colar ---------- */
   $("#absPasteBtn").addEventListener("click", () => { $("#absPaste").hidden = false; $("#absPasteTxt").focus(); });

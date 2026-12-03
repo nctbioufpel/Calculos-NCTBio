@@ -120,8 +120,34 @@
     lastNote.innerHTML = last ? "" : `As células que sobram e a divisão em garrafas e criotubos aparecem na última placa, já descontando todas. <button type="button" class="link-btn" data-ptab="${plates.length - 1}">ir para a Placa ${plates.length}</button>`;
   }
   [rvNote, lastNote].forEach((el) => el.addEventListener("click", (e) => { const b = e.target.closest("[data-ptab]"); if (b) select(+b.dataset.ptab); }));
+  // botões de limpar: com mais de uma placa, "Limpar esta placa" + "Limpar todas as placas"
+  const clearAll = $("[data-clear='plate']", view);
+  const clearAllHtml = clearAll ? clearAll.innerHTML : "";
+  const clearOne = document.createElement("button");
+  clearOne.type = "button"; clearOne.className = "btn-clear"; clearOne.hidden = true;
+  clearOne.setAttribute("data-confirm", "");
+  clearOne.dataset.confirmTitle = "Limpar esta placa?";
+  if (clearAll) { clearOne.innerHTML = clearAllHtml.replace("Limpar campos", "Limpar esta placa"); clearAll.insertAdjacentElement("beforebegin", clearOne); }
+  clearOne.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    const b = blank();
+    await apply(b);
+    plates[cur] = capture();
+    changed(); render(); busy = false;
+  });
+  function syncClear() {
+    if (!clearAll) return;
+    const many = plates.length > 1, editing = document.querySelector(".app").classList.contains("rec-editing");
+    clearOne.hidden = !many || editing;
+    clearOne.dataset.confirmText = `Só os campos da Placa ${cur + 1} serão apagados (células, poços, volumes, densidades, formato, PBS, blank e nomes). As outras placas e o volume da solução-mãe continuam.`;
+    clearAll.innerHTML = many ? clearAllHtml.replace("Limpar campos", "Limpar todas as placas") : clearAllHtml;
+    if (many) { clearAll.dataset.confirmTitle = "Limpar todas as placas?"; clearAll.dataset.confirmText = `As ${plates.length} placas, o volume da solução-mãe e a divisão das sobras serão apagados, e a tela volta para uma placa só.`; }
+    else { delete clearAll.dataset.confirmTitle; delete clearAll.dataset.confirmText; }
+  }
   function render() {
     syncLocks();
+    syncClear();
     const editing = document.querySelector(".app").classList.contains("rec-editing");
     bar.innerHTML = `
       <div class="pb-row">
