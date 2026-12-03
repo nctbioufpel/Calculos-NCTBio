@@ -212,6 +212,8 @@
 
     // 2. células necessárias
     const need = wc && cells ? wc * cells : null;
+    window.PlateNeedSingle = need || 0;
+    const other = window.PlatesOther ? window.PlatesOther() : 0;   // células usadas pelas outras placas da mesma contagem
     $("#rNeed").textContent = need ? fmtInt(need) : "—";
     $("#rNeedF").innerHTML = need
       ? `${fmtInt(wc)} poços × ${fmtInt(cells)} células · ${sci(need)}`
@@ -241,8 +243,8 @@
     // células que sobram (solução-mãe − células usadas na solução de trabalho)
     const LEFT_MIN = 90000;
     const box = $("#pLeft");
-    const left = stock && need ? stock - need : null;
-    window.PlateLeft = left > 0 && rv && aliq !== null ? { cells: left, vol: rv - aliq, conc: stock / rv } : null;
+    const left = stock && need ? stock - need - other : null;
+    window.PlateLeft = left > 0 && rv && aliq !== null ? { cells: left, vol: rv - aliq - (other * rv) / stock, conc: stock / rv } : null;
     document.dispatchEvent(new Event("leftoverchange"));
     if (left === null || left < 0) {
       box.hidden = true;
@@ -254,12 +256,14 @@
         ? "Olha!!! Você tem células sobrando para congelar ou fazer a subcultura na garrafa novamente!"
         : "Que pena, não sobraram células o suficiente para criogenização ou subcultura";
       $("#pLeftVal").textContent = fmtInt(left);
-      $("#pLeftF").innerHTML = `${fmtInt(stock)} − ${fmtInt(need)} = ${fmtInt(left)} células` + (left > 0 ? ` · ${sci(left)}` : "") +
+      $("#pLeftF").innerHTML = `${fmtInt(stock)} − ${fmtInt(need)}${other ? ` − ${fmtInt(other)} (outras placas)` : ""} = ${fmtInt(left)} células` + (left > 0 ? ` · ${sci(left)}` : "") +
         (good ? "" : ` · mínimo: ${fmtInt(LEFT_MIN)}`);
     }
 
     // alertas
     const msgs = [];
+    if (other && need && stock && need <= stock && need + other > stock)
+      msgs.push(`<strong>Células insuficientes para todas as placas:</strong> esta placa precisa de ${fmtInt(need)} e as outras placas de ${fmtInt(other)} (total ${fmtInt(need + other)}), mas a solução-mãe tem ${fmtInt(stock)}.`);
     if (need && stock && need > stock)
       msgs.push(`<strong>Células insuficientes:</strong> você precisa de ${fmtInt(need)} células, mas a solução-mãe tem ${fmtInt(stock)}. Reduza o número de poços ou de células por poço.`);
     if (med !== null && med < 0)
@@ -271,6 +275,7 @@
     al.innerHTML = msgs.join("<br />");
   }
   [pCells, pWells, pWellVol, pResusp].forEach((i) => i.addEventListener("input", calcPlate));
+  document.addEventListener("platesother", calcPlate);
 
   /* ---------------- Limpar ---------------- */
   $$("[data-clear]").forEach((b) =>

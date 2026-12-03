@@ -1337,3 +1337,17 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .ac-t td.cvw { color: #a05a00; font-weight: 700; }
 .ac-t tr.warn { font-size: inherit; padding: 0; background: none; border-radius: 0; }
 .ac-t tr.warn td { font-size: 11px; }
+/* várias placas da mesma contagem */
+.plates-bar { background: var(--card, #fff); border: 1px solid var(--card-border); border-radius: 10px; padding: 10px 12px; margin-bottom: 14px; display: flex; flex-direction: column; gap: 8px; }
+.pb-row { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.pb-lab { font-size: 9.5px; color: var(--ink-soft); margin-right: 4px; }
+.pb-tabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.pb-tab { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; padding: 6px 12px; border-radius: 16px; border: 1px solid var(--card-border); background: #fff; color: var(--ink); cursor: pointer; }
+.pb-tab.on { background: var(--ink); border-color: var(--ink); color: #eef5ec; font-weight: 600; }
+.pb-x { font-size: 13px; line-height: 1; opacity: .7; padding: 0 2px; }
+.pb-x:hover { opacity: 1; }
+.pb-add { font-size: 10px; padding: 5px 10px; border-radius: 14px; border: 1px dashed var(--ink-soft); background: transparent; color: var(--ink); cursor: pointer; }
+.pb-add:hover { background: #eef3ec; }
+.pb-sum { display: flex; flex-direction: column; gap: 2px; font-size: 10.5px; color: var(--ink-soft); }
+.pb-sum b { color: var(--ink); font-weight: 600; }
+.pb-hint { font-size: 9.5px; color: var(--muted); line-height: 1.5; }

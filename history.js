@@ -168,6 +168,8 @@
       if (window.PlateDgState) f.dg = window.PlateDgState.get();
       if (window.PlateMap && window.PlateMap.getState) f.pm = window.PlateMap.getState();
       if (window.PlateLeftState) f.lu = window.PlateLeftState.get();
+      if (window.Plates) { const o = window.Plates.otherNeed(); if (o) f.otherNeed = o; }
+      if (batch) f.grp = batch.grp;
     }
     return f;
   }
@@ -205,6 +207,8 @@
       if (f.pm && window.PlateMap.setState) window.PlateMap.setState(f.pm);
       else if (r.map && window.PlateMap.fromMap) window.PlateMap.fromMap(r.map);
       await wait(60);
+      if (window.Plates) window.Plates.setExtra(f.otherNeed || 0);   // outras placas da mesma contagem (para as sobras)
+      await wait(40);
       if (f.lu && window.PlateLeftState) window.PlateLeftState.set(f.lu);
       await wait(60);
     }
@@ -236,6 +240,7 @@
   }
   function showEditBars() {
     document.querySelector(".app").classList.toggle("rec-editing", !!recEdit);
+    if (window.Plates) window.Plates.render();
     $$(".view-count, .view-plate").forEach((view) => {
       let bar = $(".rec-edit-bar", view);
       if (!bar) {
@@ -269,8 +274,9 @@
     sel.innerHTML = `<option value="">${ph}</option>` + opts.map((o) => `<option>${esc(o)}</option>`).join("");
   }
   let pendingType = null;
+  let batch = null;   // salvando várias placas da mesma contagem: {n, i, grp, prev}
   if (window.Auth) window.Auth.onChange((m) => {
-    if (m === "edit" && pendingType) { const tp = pendingType; pendingType = null; setTimeout(() => openSave(tp), 50); }
+    if (m === "edit" && pendingType) { const tp = pendingType; pendingType = null; setTimeout(() => startSave(tp), 50); }
     else pendingType = null;
   });
   function openSave(type, isEdit) {
@@ -284,7 +290,7 @@
     r.map = plateMap;
     if (r.err) { toast(r.err, true); return; }
     pending = { type, ...r, form: captureForm(type), editId: isEdit && recEdit ? recEdit.id : null };
-    $("#hsTitle").textContent = pending.editId ? "Salvar alterações do registro" : `Salvar ${TYPES[type].toLowerCase()} no histórico`;
+    $("#hsTitle").textContent = pending.editId ? "Salvar alterações do registro" : `Salvar ${TYPES[type].toLowerCase()} no histórico${batch ? ` · placa ${batch.i + 1} de ${batch.n}` : ""}`;
     $("#hsSum").innerHTML = r.S.map(([k, val]) => `<span><em>${esc(k)}</em>${esc(val)}</span>`).join("");
     const B = window.Bank;
     fillSel($("#hrLine"), B ? B.lines().map((l) => l.nome) : [], "— não informar —");
@@ -292,6 +298,9 @@
     const w = who(type);
     $("#hrLine").value = w.lin; $("#hrPerson").value = w.pes;
     $("#hrDate").value = today(); $("#hrPass").value = ""; $("#hrObs").value = ""; $("#hsMsg").textContent = "";
+    if (batch && batch.prev) {   // próximas placas: repete linhagem, pesquisador, data e passagem
+      $("#hrLine").value = batch.prev.lin; $("#hrPerson").value = batch.prev.pes; $("#hrDate").value = batch.prev.data; $("#hrPass").value = batch.prev.pass;
+    }
     if (pending.editId) {
       const er = recEdit.rec;
       const ensure = (sel, val) => { if (val && ![...sel.options].some((o) => o.value === val)) sel.insertAdjacentHTML("beforeend", `<option>${esc(val)}</option>`); sel.value = val || ""; };
@@ -301,12 +310,21 @@
     modal.hidden = false;
   }
   const closeSave = () => { modal.hidden = true; pending = null; };
+  const cancelSave = () => { if (batch && batch.i > 0) toast(`${batch.i} de ${batch.n} placas foram salvas; as demais não.`, true); batch = null; closeSave(); };
+  async function startSave(type) {
+    if (type === "plate" && window.Plates && window.Plates.count() > 1 && canEdit()) {
+      batch = { n: window.Plates.count(), i: 0, grp: uid(), prev: null };
+      await window.Plates.select(0);
+    } else batch = null;
+    openSave(type);
+    if (modal.hidden) batch = null;   // não abriu (erro de validação)
+  }
   document.addEventListener("click", (e) => {
     const b = e.target.closest("[data-hsave]");
-    if (b) openSave(b.dataset.hsave);
-    if (!modal.hidden && (e.target === modal || e.target.closest("[data-hs-close]"))) closeSave();
+    if (b) startSave(b.dataset.hsave);
+    if (!modal.hidden && (e.target === modal || e.target.closest("[data-hs-close]"))) cancelSave();
   });
-  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) closeSave(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !modal.hidden) cancelSave(); });
   $("#hrPass").addEventListener("input", (e) => (e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3)));
   $("#hsForm").addEventListener("submit", (e) => {
     e.preventDefault();
@@ -331,7 +349,15 @@
     if (!addRec(rec)) return;
     closeSave();
     render();
-    toast(`${TYPES[rec.type]}: registro salvo no histórico. <a href="#hist">Ver histórico</a>`);
+    if (batch && batch.i < batch.n - 1) {   // próxima placa
+      batch.prev = { lin: rec.lin, pes: rec.pes, data: rec.data, pass: rec.pass };
+      batch.i++;
+      toast(`Placa ${batch.i} de ${batch.n} salva. Agora a placa ${batch.i + 1}.`);
+      window.Plates.select(batch.i).then(() => { openSave("plate"); if (modal.hidden) batch = null; });
+      return;
+    }
+    const nb = batch ? batch.n : 0; batch = null;
+    toast(nb ? `${nb} placas salvas no histórico, cada uma em um registro. <a href="#hist">Ver histórico</a>` : `${TYPES[rec.type]}: registro salvo no histórico. <a href="#hist">Ver histórico</a>`);
   });
 
   /* ---------- aviso rápido ---------- */

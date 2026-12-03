@@ -127,7 +127,7 @@
       $("#mNeed").textContent = "—";
       $("#dgSteps").innerHTML = `<div class="plan-row"><span>Preencha as densidades e o volume da solução-mãe para ver o preparo.</span></div>`;
       $("#mLeft").hidden = true; $("#mAlert").hidden = true;
-      window.PlateLeftMulti = null; document.dispatchEvent(new Event("leftoverchange"));
+      window.PlateLeftMulti = null; window.PlateNeedMulti = 0; document.dispatchEvent(new Event("leftoverchange"));
       return;
     }
 
@@ -144,6 +144,8 @@
       s.factor = src ? src / s.C : null;
     });
     const need = list[0].C * list[0].T;
+    window.PlateNeedMulti = need;
+    const other = window.PlatesOther ? window.PlatesOther() : 0;   // células usadas pelas outras placas da mesma contagem
     $("#mNeed").textContent = fmtInt(need);
     $("#mNeedF").innerHTML = `${list.map((s) => `${s.L}: ${fmtInt(s.wc)} poços × ${fmtInt(s.cells)}`).join(" · ")} · ${sci(need)} (inclui a sobra de 15%)`;
 
@@ -165,6 +167,7 @@
     // avisos
     if (Cm && list[0].C > Cm) msgs.push(`<strong>Solução-mãe muito diluída:</strong> a Densidade ${list[0].L} precisa de ${sci(list[0].C)} células/mL, mas a solução-mãe tem ${sci(Cm)} células/mL. Ressuspenda o pellet em um volume menor.`);
     if (stock && need > stock) msgs.push(`<strong>Células insuficientes:</strong> você precisa de ${fmtInt(need)} células, mas a solução-mãe tem ${fmtInt(stock)}.`);
+    else if (stock && other && need + other > stock) msgs.push(`<strong>Células insuficientes para todas as placas:</strong> esta placa precisa de ${fmtInt(need)} e as outras placas de ${fmtInt(other)} (total ${fmtInt(need + other)}), mas a solução-mãe tem ${fmtInt(stock)}.`);
     list.forEach((s, k) => {
       if (s.take !== null && s.take > 0 && s.take < MIN_PIPETA) msgs.push(`<strong>Solução ${k + 1}:</strong> o volume a pipetar (${fmtDec(s.take * 1000, 1)} µL) é muito pequeno. Considere ressuspender em volume maior ou aumentar o volume preparado.`);
     });
@@ -172,8 +175,8 @@
 
     // sobra
     const box = $("#mLeft");
-    const left = stock ? stock - need : null;
-    window.PlateLeftMulti = left > 0 && Cm && list[0].take !== null ? { cells: left, vol: resusp - list[0].take, conc: Cm } : null;
+    const left = stock ? stock - need - other : null;
+    window.PlateLeftMulti = left > 0 && Cm && list[0].take !== null ? { cells: left, vol: resusp - list[0].take - other / Cm, conc: Cm } : null;
     document.dispatchEvent(new Event("leftoverchange"));
     if (left === null || left < 0 || !Cm) box.hidden = true;
     else {
@@ -184,11 +187,12 @@
         ? "Olha!!! Você tem células sobrando para congelar ou fazer a subcultura na garrafa novamente!"
         : "Que pena, não sobraram células o suficiente para criogenização ou subcultura";
       $("#mLeftVal").textContent = fmtInt(left);
-      $("#mLeftF").innerHTML = `${fmtInt(stock)} − ${fmtInt(need)} = ${fmtInt(left)} células${left > 0 ? " · " + sci(left) : ""}${good ? "" : " · mínimo: 90.000"}`;
+      $("#mLeftF").innerHTML = `${fmtInt(stock)} − ${fmtInt(need)}${other ? ` − ${fmtInt(other)} (outras placas)` : ""} = ${fmtInt(left)} células${left > 0 ? " · " + sci(left) : ""}${good ? "" : " · mínimo: 90.000"}`;
     }
   }
 
   $("#pResusp").addEventListener("input", calc);
+  document.addEventListener("platesother", calc);
   document.addEventListener("stockchange", calc);
   $$("[data-clear='plate']").forEach((b) => b.addEventListener("click", () => {
     groups = [{ cells: "", wells: "", vol: "", ctrl: "" }, { cells: "", wells: "", vol: "", ctrl: "" }];
