@@ -1357,3 +1357,5 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .pb-rvnote { display: block; margin-top: 6px; font-size: 10px; color: var(--ink-soft); }
 .pb-rvnote[hidden], .pb-lastnote[hidden] { display: none; }
 .pb-lastnote { background: #eef3ec; border: 1px dashed var(--tint-border, #c9d6c5); border-radius: 8px; padding: 10px 12px; font-size: 11px; color: var(--ink); margin: 6px 0 12px; }
+.yn-card { max-width: 420px; }
+.yn-txt { font-size: 12px; line-height: 1.6; color: var(--ink); margin: 6px 0 14px; }

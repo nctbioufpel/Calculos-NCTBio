@@ -312,9 +312,28 @@
   }
   const closeSave = () => { modal.hidden = true; pending = null; };
   const cancelSave = () => { if (batch && batch.i > 0) toast(`${batch.i} de ${batch.n} placas foram salvas; as demais não.`, true); batch = null; closeSave(); };
+  // pergunta "Sim / Cancelar" (antes de salvar várias placas)
+  function askYesNo(title, text) {
+    return new Promise((res) => {
+      const box = document.createElement("div");
+      box.className = "hs-modal";
+      box.innerHTML = `<div class="hs-card yn-card" role="dialog" aria-modal="true">
+        <div class="obs-head"><b>${title}</b></div><p class="yn-txt">${text}</p>
+        <div class="lf-actions"><button type="button" class="btn-primary" data-yn="1">Sim</button><button type="button" class="btn-clear" data-yn="0">Cancelar</button></div></div>`;
+      const done = (v) => { box.remove(); document.removeEventListener("keydown", key); res(v); };
+      const key = (e) => { if (e.key === "Escape") done(false); };
+      box.addEventListener("click", (e) => { const b = e.target.closest("[data-yn]"); if (b) done(b.dataset.yn === "1"); else if (e.target === box) done(false); });
+      document.addEventListener("keydown", key);
+      document.body.appendChild(box);
+      box.querySelector('[data-yn="1"]').focus();
+    });
+  }
   async function startSave(type) {
     if (type === "plate" && window.Plates && window.Plates.count() > 1 && canEdit()) {
-      batch = { n: window.Plates.count(), i: 0, grp: uid(), prev: null };
+      const n = window.Plates.count();
+      const ok = await askYesNo("Salvar todas as placas?", `Há ${n} placas nesta contagem. A janela de salvar vai abrir uma vez para cada placa, começando pela Placa 1, e cada uma vira um registro no histórico.<br><br>Se ainda quiser ajustar alguma placa, clique em <b>Cancelar</b>.`);
+      if (!ok) return;
+      batch = { n, i: 0, grp: uid(), prev: null };
       await window.Plates.select(0);
     } else batch = null;
     openSave(type);
