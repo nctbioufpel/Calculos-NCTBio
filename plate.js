@@ -78,9 +78,13 @@
     render(); calc();
     const last = $$("#dgList .dg").pop(); if (last) $("input", last).focus();
   });
-  $("#dgList").addEventListener("click", (e) => {
+  $("#dgList").addEventListener("click", async (e) => {
     const d = e.target.closest("[data-dgdel]");
-    if (d) { groups.splice(+d.dataset.dgdel, 1); render(); calc(); }
+    if (!d) return;
+    const i = +d.dataset.dgdel;
+    if (!(await window.ask(`Remover a Densidade ${LET[i]}? Os valores preenchidos nela serão apagados.`))) return;
+    groups.splice(i, 1); render(); calc();
+    if (window.PlateMap) window.PlateMap.update();
   });
   $("#dgList").addEventListener("change", (e) => {
     const cb = e.target.closest("[data-dgctrl]");

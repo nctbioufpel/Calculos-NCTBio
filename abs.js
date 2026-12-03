@@ -227,11 +227,14 @@
     if (e.target.matches("[data-imnc]")) im.nc = Math.max(1, +e.target.value || 1);
     renderImgs();
   });
-  $("#absImgs").addEventListener("click", (e) => {
+  $("#absImgs").addEventListener("click", async (e) => {
     const card = e.target.closest("[data-im]"); if (!card) return;
     const im = imOf(e.target);
     if (e.target.closest("[data-imrot]")) { im.rot = (im.rot + 90) % 360; renderImgs(); }
-    if (e.target.closest("[data-imdel]")) { URL.revokeObjectURL(im.url); imgs = imgs.filter((x) => x !== im); renderImgs(); }
+    if (e.target.closest("[data-imdel]")) {
+      if (!(await window.ask(`Remover a Foto ${imgs.indexOf(im) + 1}? ${im.saved ? "Ela sai da leitura quando você salvar as alterações." : "Os valores já lidos dela continuam na tabela."}`))) return;
+      URL.revokeObjectURL(im.url); imgs = imgs.filter((x) => x !== im); renderImgs();
+    }
     if (e.target.closest("[data-imread]")) readImage(im);
   });
 
@@ -430,7 +433,7 @@
     const filled = vals.filter((v) => parseVal(v) !== null).length;
     if (!filled) return H().toast("A tabela está vazia.", true);
     const low = flag.filter((f) => f === "low").length;
-    if (low && !confirm(`Ainda há ${low} leituras marcadas como duvidosas. Salvar mesmo assim?`)) return;
+    if (low && !(await window.ask(`Ainda há ${low} leituras marcadas como duvidosas. Salvar mesmo assim?`))) return;
     const wl = $("#absWl").value.trim(), date = $("#absDate").value || today(), cond = $("#absCond").value.trim();
     const values = vals.map((v) => parseVal(v));
     const abs = { ref: rec.id, f: rec.map.f, R, C, wl, cond, values };
@@ -482,8 +485,8 @@
     if (ok) { resetAll(); if (wasEdit) location.hash = "#hist"; else window.scrollTo({ top: 0, behavior: "smooth" }); }
   });
 
-  $("#absCancel").addEventListener("click", () => {
-    if (!confirm("Sair sem salvar? As alterações feitas nesta leitura serão descartadas.")) return;
+  $("#absCancel").addEventListener("click", async () => {
+    if (!(await window.ask("Sair sem salvar? As alterações feitas nesta leitura serão descartadas."))) return;
     resetAll(); location.hash = "#hist";
   });
 
@@ -509,8 +512,8 @@
     if (!$("#absDate").value) $("#absDate").value = today();
     if (selId !== undefined) setRec(selId);
   }
-  $("#absRec").addEventListener("change", (e) => {
-    if (rec && vals.some((v) => v !== "") && !confirm("Trocar de plaqueamento apaga os valores da tabela. Continuar?")) { e.target.value = rec.id; return; }
+  $("#absRec").addEventListener("change", async (e) => {
+    if (rec && vals.some((v) => v !== "") && !(await window.ask("Trocar de plaqueamento apaga os valores da tabela. Continuar?"))) { e.target.value = rec.id; return; }
     setRec(e.target.value);
   });
   let pendingOpen = null;

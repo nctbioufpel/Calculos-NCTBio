@@ -89,11 +89,11 @@
     const inp = $(`[data-fcells="${flasks.length - 1}"]`);
     if (inp) inp.focus();
   });
-  $("#flaskList").addEventListener("click", (e) => {
+  $("#flaskList").addEventListener("click", async (e) => {
     const sz = e.target.closest("[data-fsize]");
     const del = e.target.closest("[data-fdel]");
     if (sz) { flasks[+sz.closest(".flask").dataset.i].size = sz.dataset.fsize; renderFlasks(); calc(); }
-    if (del) { flasks.splice(+del.dataset.fdel, 1); renderFlasks(); calc(); }
+    if (del) { const i = +del.dataset.fdel; if (!(await window.ask(`Remover a Garrafa ${i + 1}? O que foi preenchido nela será apagado.`))) return; flasks.splice(i, 1); renderFlasks(); calc(); }
   });
   $("#flaskList").addEventListener("input", (e) => {
     const inp = e.target.closest("[data-fcells]");
@@ -257,7 +257,7 @@
     if (!$("#scDate").value) $("#scDate").value = today();
   }
   $("#scPass").addEventListener("input", (e) => (e.target.value = e.target.value.replace(/\D/g, "").slice(0, 3)));
-  $("#btnStoreCryo").addEventListener("click", () => {
+  $("#btnStoreCryo").addEventListener("click", async () => {
     const msg = $("#scMsg");
     msg.textContent = "";
     if (!window.Bank) return;
@@ -268,7 +268,7 @@
     if (!can) return (msg.textContent = "Escolha o canister.");
     const pass = $("#scPass").value, data = $("#scDate").value || "", obs = $("#scObs").value.trim();
     const resumo = cryoPlan.map((p, i) => `  ${i + 1}) ${fmtDec(p.vol)} mL · ${fmtInt(p.cells)} células`).join("\n");
-    if (!confirm(`Armazenar ${plural(cryoPlan.length, "criotubo", "criotubos")} de ${lin}${pass ? " P" + pass : ""} no canister ${can}?\n\n${resumo}`)) return;
+    if (!(await window.ask(`Armazenar ${plural(cryoPlan.length, "criotubo", "criotubos")} de ${lin}${pass ? " P" + pass : ""} no canister ${can}?\n\n${resumo}`))) return;
     const round = (x) => Number(x.toPrecision(3)); // mesma precisão da planilha (ex.: 1,36E+06)
     const ev = Bank.addTubes(cryoPlan.map((p) => ({ can, lin, pass, dens: round(p.cells), data, vol: p.vol, pes, obs })));
     if (!ev) return;
@@ -279,10 +279,10 @@
       <div class="done-actions"><a href="#dewar" class="link-btn">Ver no botijão</a><button type="button" class="link-btn" data-sc-undo="${ev}">Desfazer</button></div>`;
     renderStoreSelects();
   });
-  $("#scDone").addEventListener("click", (e) => {
+  $("#scDone").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-sc-undo]");
     if (!b || !window.Bank) return;
-    if (!confirm("Desfazer este armazenamento? Os criotubos serão removidos do banco.")) return;
+    if (!(await window.ask("Desfazer este armazenamento? Os criotubos serão removidos do banco."))) return;
     Bank.undo(b.dataset.scUndo);
     $("#scDone").hidden = true;
     renderStoreSelects();

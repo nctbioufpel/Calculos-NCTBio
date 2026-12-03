@@ -224,7 +224,7 @@
     if (!canEdit()) { pendingRecEdit = id; if (window.Auth) window.Auth.ask(); return; }
     const r = load().find((x) => x.id === id);
     if (!r) return;
-    if (recEdit && recEdit.id !== id && !confirm("Outro registro está em edição. Descartar as alterações dele?")) return;
+    if (recEdit && recEdit.id !== id && !(await window.ask("Outro registro está em edição. Descartar as alterações dele?"))) return;
     recEdit = { id, type: r.type, rec: r, sig: null };
     location.hash = "#" + (r.type === "plate" ? "plate" : "count");
     await wait(30);
@@ -259,9 +259,9 @@
         <div class="reb-act"><button type="button" class="btn-save" data-rec-save>Salvar alterações</button><button type="button" class="btn-clear" data-rec-cancel>Voltar sem salvar</button></div>`;
     });
   }
-  document.addEventListener("click", (e) => {
+  document.addEventListener("click", async (e) => {
     if (e.target.closest("[data-rec-save]") && recEdit) openSave(recEdit.type, true);
-    if (e.target.closest("[data-rec-cancel]") && recEdit) { if (confirm("Sair sem salvar? As alterações feitas neste registro serão descartadas.")) endRecEdit(true); }
+    if (e.target.closest("[data-rec-cancel]") && recEdit) { if ((await window.ask("Sair sem salvar? As alterações feitas neste registro serão descartadas."))) endRecEdit(true); }
   });
   if (window.Auth) window.Auth.onChange((m) => {
     if (m === "edit" && pendingRecEdit) { const id = pendingRecEdit; pendingRecEdit = null; setTimeout(() => startRecEdit(id), 50); }
@@ -312,7 +312,7 @@
   }
   const closeSave = () => { modal.hidden = true; pending = null; };
   const cancelSave = () => { if (batch && batch.i > 0) toast(`${batch.i} de ${batch.n} placas foram salvas; as demais não.`, true); batch = null; closeSave(); };
-  const askYesNo = (t, x) => (window.AskYesNo ? window.AskYesNo(t, x) : Promise.resolve(confirm(t)));
+  const askYesNo = (t, x) => window.AskYesNo(t, x);
   async function startSave(type) {
     if (type === "plate" && window.Plates && window.Plates.count() > 1 && canEdit()) {
       const n = window.Plates.count();
@@ -495,9 +495,9 @@
     note.innerHTML = "Registros salvos na <strong>Planilha Google</strong> do laboratório: todos os aparelhos veem o mesmo histórico." +
       (local.length && H().ready() ? `<br><button type="button" class="link-btn" id="hMigrate">Enviar ${local.length} ${local.length === 1 ? "registro salvo" : "registros salvos"} neste aparelho (modo de teste) para a planilha</button>` : "");
     const b = $("#hMigrate");
-    if (b) b.addEventListener("click", () => {
+    if (b) b.addEventListener("click", async () => {
       if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
-      if (!confirm(`Enviar ${local.length} registros do modo de teste para o histórico oficial?`)) return;
+      if (!(await window.ask(`Enviar ${local.length} registros do modo de teste para o histórico oficial?`))) return;
       if (H().addMany(local)) { storeLocal([]); render(); toast("Registros enviados para a planilha."); }
     });
   }
@@ -547,7 +547,7 @@
     render();
   });
   $("#hSearch").addEventListener("input", render);
-  $("#hList").addEventListener("click", (e) => {
+  $("#hList").addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-hedit]");
     if (ed) {
       const id = ed.dataset.hedit;
@@ -573,7 +573,7 @@
     if (d) {
       if (!canEdit()) { if (window.Auth) window.Auth.ask(); return; }
       const r = load().find((x) => x.id === d.dataset.hdel);
-      if (r && confirm(`Excluir o registro de ${TYPES[r.type].toLowerCase()} de ${fmtDate(r.data)}${r.lin ? " (" + r.lin + ")" : ""}? Essa ação não pode ser desfeita.`)) {
+      if (r && (await window.ask(`Excluir o registro de ${TYPES[r.type].toLowerCase()} de ${fmtDate(r.data)}${r.lin ? " (" + r.lin + ")" : ""}? Essa ação não pode ser desfeita.`))) {
         if (delRec(r.id)) { open.delete(r.id); render(); }
       }
       return;

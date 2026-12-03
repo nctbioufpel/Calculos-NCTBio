@@ -142,7 +142,7 @@
         </div>
       </div>`;
   }
-  function store() {
+  async function store() {
     const msg = $("[data-smsg]", body);
     msg.textContent = "";
     const B = window.Bank;
@@ -153,7 +153,7 @@
     if (!sf.pes) return (msg.textContent = "Selecione o pesquisador.");
     if (!sf.can) return (msg.textContent = "Escolha o canister.");
     const resumo = cryoPlan.map((p, i) => `  ${i + 1}) ${fmtDec(p.vol)} mL · ${fmtInt(p.cells)} células`).join("\n");
-    if (!confirm(`Armazenar ${plural(cryoPlan.length, "criotubo", "criotubos")} de ${sf.lin}${sf.pass ? " P" + sf.pass : ""} no canister ${sf.can}?\n\n${resumo}`)) return;
+    if (!(await window.ask(`Armazenar ${plural(cryoPlan.length, "criotubo", "criotubos")} de ${sf.lin}${sf.pass ? " P" + sf.pass : ""} no canister ${sf.can}?\n\n${resumo}`))) return;
     const round = (x) => Number(x.toPrecision(3));
     const ev = B.addTubes(cryoPlan.map((p) => ({ can: +sf.can, lin: sf.lin, pass: sf.pass, dens: round(p.cells), data: sf.date || "", vol: p.vol, pes: sf.pes, obs: sf.obs })));
     if (!ev) return;
@@ -234,15 +234,15 @@
     body.hidden = mode !== "yes";
     if (mode === "yes") build();
   }));
-  body.addEventListener("click", (e) => {
+  body.addEventListener("click", async (e) => {
     const sz = e.target.closest("[data-fsize]"), del = e.target.closest("[data-fdel]"), cm = e.target.closest("[data-cmode]");
     if (sz) { flasks[+sz.closest(".flask").dataset.i].size = sz.dataset.fsize; build(); }
-    else if (del) { flasks.splice(+del.dataset.fdel, 1); build(); }
+    else if (del) { const i = +del.dataset.fdel; if (!(await window.ask(`Remover a Garrafa ${i + 1}? O que foi preenchido nela será apagado.`))) return; flasks.splice(i, 1); build(); }
     else if (e.target.closest("[data-addfl]")) { flasks.push({ size: "M", cells: "" }); build(); const l = $$("[data-fcells]", body).pop(); if (l) l.focus(); }
     else if (cm) { cryoMode = cm.dataset.cmode; build(); }
     else if (e.target.closest("[data-store]")) store();
     else if (e.target.closest("[data-sundo]")) {
-      if (!confirm("Desfazer este armazenamento? Os criotubos serão removidos do banco.")) return;
+      if (!(await window.ask("Desfazer este armazenamento? Os criotubos serão removidos do banco."))) return;
       window.Bank.undo(e.target.closest("[data-sundo]").dataset.sundo);
       doneHtml = ""; build();
     }

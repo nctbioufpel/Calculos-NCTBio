@@ -22,6 +22,13 @@
     });
   }
   window.AskYesNo = AskYesNo;
+  // versão simples: a frase até o primeiro "?" vira o título, o resto vira o texto
+  const escH = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  window.ask = (msg, yes) => {
+    const s = String(msg), i = s.indexOf("?");
+    const title = i >= 0 && i < 180 ? s.slice(0, i + 1) : s, text = i >= 0 && i < 180 ? s.slice(i + 1).trim() : "";
+    return AskYesNo(escH(title), escH(text).replace(/\n/g, "<br>"), yes);
+  };
 
   const TXT = {
     count: "Os quadrantes, o volume do falcon, a linhagem e o pesquisador desta tela serão apagados.",

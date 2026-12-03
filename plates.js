@@ -76,7 +76,7 @@
   }
   async function remove(i) {
     if (plates.length < 2) return;
-    if (!confirm(`Remover a Placa ${i + 1}? A configuração dela será descartada.`)) return;
+    if (!(await window.ask(`Remover a Placa ${i + 1}? A configuração dela será descartada.`))) return;
     plates[cur] = capture();
     plates.splice(i, 1);
     const target = Math.min(i === cur ? Math.max(0, i - 1) : cur > i ? cur - 1 : cur, plates.length - 1);

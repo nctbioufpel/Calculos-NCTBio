@@ -450,10 +450,10 @@
     if (t.dataset.let !== undefined) { a.letters[t.dataset.let] = t.value.trim(); const g = cache.get(a.id).G.find((x) => x.key === t.dataset.let); if (g) g.letter = t.value.trim(); redraw(a); }
   });
   list.addEventListener("change", (e) => { const t = e.target; if (t.matches("select[data-f]")) { anOf(t)[t.dataset.f] = t.value; redraw(anOf(t)); } });
-  list.addEventListener("click", (e) => {
+  list.addEventListener("click", async (e) => {
     const t = e.target, card = t.closest("[data-an]"); if (!card) return;
     const a = anOf(t), { rec } = S(), m = rec.map, all = allWells();
-    if (t.closest("[data-rm]")) { if (confirm(`Remover "${a.name}"?`)) { an = an.filter((x) => x !== a); render(); } return; }
+    if (t.closest("[data-rm]")) { if ((await window.ask(`Remover "${a.name}"?`))) { an = an.filter((x) => x !== a); render(); } return; }
     const pre = t.closest("[data-pre]");
     if (pre) {
       const half = Math.ceil(m.R / 2), hc = Math.ceil(m.C / 2), r = (i) => Math.floor(i / m.C), c = (i) => i % m.C;

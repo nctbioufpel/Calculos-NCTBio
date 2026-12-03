@@ -321,7 +321,7 @@
   async function importar() {
     if (blocked()) return;
     const local = Store.load();
-    if (!confirm(`Enviar para a planilha online os dados deste aparelho?\n\n${local.linhagens.length} linhagens · ${local.pesquisadores.length} pesquisadores · ${local.tubos.length} criotubos`)) return;
+    if (!(await window.ask(`Enviar para a planilha online os dados deste aparelho?\n\n${local.linhagens.length} linhagens · ${local.pesquisadores.length} pesquisadores · ${local.tubos.length} criotubos`))) return;
     const st = $("#onlineNotice");
     try {
       st.querySelector("span").textContent = "Enviando dados…";
@@ -681,7 +681,7 @@
     save();
     flash(id);
   });
-  $("#linesList").addEventListener("click", (e) => {
+  $("#linesList").addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-edit-line]"), del = e.target.closest("[data-del-line]");
     const zm = e.target.closest("[data-zoom]");
     if (zm) return zoom(db.linhagens.find((x) => x.id === zm.dataset.zoom));
@@ -690,7 +690,7 @@
       const l = db.linhagens.find((x) => x.id === del.dataset.delLine);
       const used = db.tubos.filter((t) => t.lin === l.linhagem).length;
       if (used) return alert(`A linhagem “${l.linhagem}” tem ${used} criotubos registrados (em estoque ou no histórico) e não pode ser excluída.`);
-      if (confirm(`Excluir a linhagem “${l.linhagem}”?`)) { db.linhagens = db.linhagens.filter((x) => x !== l); Photos.del(l.id); save(); }
+      if ((await window.ask(`Excluir a linhagem “${l.linhagem}”?`))) { db.linhagens = db.linhagens.filter((x) => x !== l); Photos.del(l.id); save(); }
     }
   });
   $("#lineSearch").addEventListener("input", renderLines);
@@ -759,14 +759,14 @@
     save();
     flash(id);
   });
-  $("#peopleList").addEventListener("click", (e) => {
+  $("#peopleList").addEventListener("click", async (e) => {
     const ed = e.target.closest("[data-edit-p]"), del = e.target.closest("[data-del-p]");
     if (ed) { const p = db.pesquisadores.find((x) => x.id === ed.dataset.editP); openForm(personForm, `Editar cadastro`, p, PFIELDS); }
     if (del) {
       const p = db.pesquisadores.find((x) => x.id === del.dataset.delP);
       const used = db.tubos.filter((t) => t.pes === p.nome || (t.rem && t.rem.por === p.nome)).length;
       if (used) return alert(`${p.nome} aparece em ${used} registros de criotubos e não pode ser excluído(a).`);
-      if (confirm(`Excluir ${p.nome}?`)) { db.pesquisadores = db.pesquisadores.filter((x) => x !== p); save(); }
+      if ((await window.ask(`Excluir ${p.nome}?`))) { db.pesquisadores = db.pesquisadores.filter((x) => x !== p); save(); }
     }
   });
   $("#peopleSearch").addEventListener("input", renderPeople);
@@ -935,10 +935,10 @@
     done.scrollIntoView({ behavior: "smooth", block: "center" });
   });
 
-  function undoEvent(ev) {
+  async function undoEvent(ev) {
     const ts = db.tubos.filter((t) => t.rem && t.rem.ev === ev);
     if (!ts.length) return;
-    if (!confirm(`Desfazer a retirada de ${plural(ts.length, "criotubo", "criotubos")}? Eles voltarão ao estoque.`)) return;
+    if (!(await window.ask(`Desfazer a retirada de ${plural(ts.length, "criotubo", "criotubos")}? Eles voltarão ao estoque.`))) return;
     ts.forEach((t) => (t.rem = null));
     $("#takeDone").hidden = true;
     save();
@@ -1042,7 +1042,7 @@
     const c = +d.dataset.canCard;
     d.open ? openCans.add(c) : openCans.delete(c);
   }, true);
-  $("#canList").addEventListener("click", (e) => {
+  $("#canList").addEventListener("click", async (e) => {
     const b = e.target.closest("[data-edit-lot]");
     if (b && blocked()) return;
     if (b) {
@@ -1062,7 +1062,7 @@
       const q = parseInt(f.elements.qtdDel.value, 10);
       if (!q || q < 1 || q > n) { msg.textContent = `Informe de 1 a ${n} criotubos para excluir.`; return; }
       const desc = `${lot.lin}${lot.pass ? " · P" + lot.pass : ""} · canister ${lot.can}${lot.data ? " · " + fmtDate(lot.data) : ""}`;
-      if (!confirm(`Excluir ${plural(q, "criotubo", "criotubos")} deste registro?\n\n${desc}\n\nUse apenas para entradas feitas por engano. Eles serão apagados do banco e não aparecerão no histórico de retiradas.`)) return;
+      if (!(await window.ask(`Excluir ${plural(q, "criotubo", "criotubos")} deste registro?\n\n${desc}\n\nUse apenas para entradas feitas por engano. Eles serão apagados do banco e não aparecerão no histórico de retiradas.`))) return;
       const ids = new Set(lot.tubos.slice(-q).map((t) => t.id)); // remove os últimos registrados do lote
       db.tubos = db.tubos.filter((t) => !ids.has(t.id));
       if (q === n) editLotIdx = null;
@@ -1208,7 +1208,7 @@
     const x = e.target.closest("[data-expand-hist]");
     if (x && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); toggleHist(x); }
   });
-  $("#histList").addEventListener("click", (e) => {
+  $("#histList").addEventListener("click", async (e) => {
     const x = e.target.closest("[data-expand-hist]");
     if (x) return toggleHist(x);
     const ed = e.target.closest("[data-edit-hist]");
@@ -1222,7 +1222,7 @@
     const un = e.target.closest("[data-undo-hist]");
     if (un) {
       const g = hsItems[+un.dataset.undoHist];
-      if (!g || !confirm(`Desfazer esta retirada? ${plural(g.n, "criotubo voltará", "criotubos voltarão")} ao estoque.`)) return;
+      if (!g || !(await window.ask(`Desfazer esta retirada? ${plural(g.n, "criotubo voltará", "criotubos voltarão")} ao estoque.`))) return;
       db.tubos.forEach((t) => { if (g.ids.includes(t.id)) t.rem = null; });
       editHistIdx = null;
       save();
@@ -1278,11 +1278,11 @@
     const file = e.target.files[0];
     if (!file) return;
     const r = new FileReader();
-    r.onload = () => {
+    r.onload = async () => {
       try {
         const d = JSON.parse(r.result);
         if (!Array.isArray(d.tubos) || !Array.isArray(d.linhagens) || !Array.isArray(d.pesquisadores)) throw new Error();
-        if (!confirm(`Restaurar backup com ${d.linhagens.length} linhagens e ${d.tubos.length} criotubos? Os dados atuais serão substituídos.`)) return;
+        if (!(await window.ask(`Restaurar backup com ${d.linhagens.length} linhagens e ${d.tubos.length} criotubos? Os dados atuais serão substituídos.`))) return;
         const fotos = d.fotos || {};
         delete d.fotos;
         db = d;
@@ -1299,8 +1299,8 @@
     };
     r.readAsText(file);
   });
-  $("#btnResetSeed").addEventListener("click", () => {
-    if (!confirm("Recarregar os dados da planilha? Tudo o que foi registrado aqui será perdido.")) return;
+  $("#btnResetSeed").addEventListener("click", async () => {
+    if (!(await window.ask("Recarregar os dados da planilha? Tudo o que foi registrado aqui será perdido."))) return;
     db = fromSeed();
     if (ONLINE) { save(); return; }
     Photos.clear().then(save);
