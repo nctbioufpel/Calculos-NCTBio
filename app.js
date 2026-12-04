@@ -265,7 +265,7 @@
     if (other && need && stock && need <= stock && need + other > stock)
       msgs.push(`<strong>Células insuficientes para todas as placas:</strong> esta placa precisa de ${fmtInt(need)} e as outras placas de ${fmtInt(other)} (total ${fmtInt(need + other)}), mas a solução-mãe tem ${fmtInt(stock)}.`);
     if (need && stock && need > stock)
-      msgs.push(`<strong>Células insuficientes:</strong> você precisa de ${fmtInt(need)} células, mas a solução-mãe tem ${fmtInt(stock)}. Reduza o número de poços ou de células por poço.`);
+      msgs.push(`<strong>Células insuficientes:</strong> você precisa de ${fmtInt(need)} células (${sci(need)}), mas a solução-mãe tem ${fmtInt(stock)} (${sci(stock)}). Reduza o número de poços ou de células por poço.`);
     if (med !== null && med < 0)
       msgs.push(`<strong>Atenção:</strong> a alíquota da solução-mãe (${mL(aliq)}) é maior que o volume total da solução de trabalho (${mL(work)}). Ressuspenda o pellet em um volume menor ou aumente o volume por poço.`);
     if (aliq !== null && rv && aliq > rv && !(need > stock))

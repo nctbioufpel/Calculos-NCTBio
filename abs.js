@@ -550,8 +550,8 @@
   if (window.Auth) window.Auth.onChange((m) => { if (m === "edit" && pendingOpen) { const id = pendingOpen; pendingOpen = null; if (id.startsWith("load:")) window.AbsView.load(id.slice(5)); else window.AbsView.open(id); } else if (m !== "edit") pendingOpen = null; });
   document.addEventListener("viewchange", (e) => {
     if (e.detail !== "abs") return;
-    if (skipReset) { skipReset = false; refresh(); return; }
-    resetAll();
+    skipReset = false;
+    refresh();   // ao voltar para a tela, mantém o que estava (limpa só ao salvar ou em "limpar")
   });
   document.addEventListener("bankdata", () => { if (view.offsetParent) fillRecSelect(rec ? rec.id : ""); });
 })();

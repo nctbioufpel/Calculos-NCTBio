@@ -182,7 +182,7 @@
         if (a > sz.vol) msgs.push(`<strong>Garrafa ${i + 1}:</strong> a alíquota (${fmtDec(a)} mL) passa do volume da garrafa ${sz.nome}.`);
       } else { al.innerHTML = "—" + UNIT("mL"); st.innerHTML = "—" + UNIT("mL"); }
     });
-    if (flCells > total) msgs.push(`<strong>Células insuficientes:</strong> as garrafas pedem ${fmtInt(flCells)} células, mas sobram ${fmtInt(total)}.`);
+    if (flCells > total) msgs.push(`<strong>Células insuficientes:</strong> as garrafas pedem ${fmtInt(flCells)} células (${sci(flCells)}), mas sobram ${fmtInt(total)} (${sci(total)}).`);
     const remCells = total - flCells, remVol = res - flVol;
 
     let crCells = 0, crMed = 0, nCr = 0;
@@ -201,19 +201,19 @@
       if (ok) { crCells = remCells; crMed = sumV; }
       const step = $("[data-step]", body);
       if (step) step.innerHTML = ok
-        ? `Transfira o restante da solução-mãe (<b>${fmtDec(remVol)} mL</b> · ${fmtInt(remCells)} células) para um falcon, centrifugue e ressuspenda o pellet em <b>${fmtDec(sumV)} mL</b> de meio de congelamento.`
+        ? `Transfira o restante da solução-mãe (<b>${fmtDec(remVol)} mL</b> · ${fmtInt(remCells)} células · ${sci(remCells)}) para um falcon, centrifugue e ressuspenda o pellet em <b>${fmtDec(sumV)} mL</b> de meio de congelamento.`
         : "Transfira o restante da solução-mãe para um falcon, centrifugue e ressuspenda o pellet em meio de congelamento.";
       if (n && remCells <= 0) msgs.push("<strong>Criotubos:</strong> não sobram células para congelar depois das garrafas.");
       const sb = $("[data-store]", body); if (sb) sb.disabled = !cryoPlan.length;
     }
 
     $("[data-sfl]", body).textContent = nFl ? fmtInt(flCells) : "—";
-    $("[data-sflf]", body).innerHTML = nFl ? `${plural(nFl, "garrafa", "garrafas")} · ${fmtDec(flVol)} mL da solução-mãe` : "Informe as células desejadas em cada garrafa.";
+    $("[data-sflf]", body).innerHTML = nFl ? `${sci(flCells)} células · ${plural(nFl, "garrafa", "garrafas")} · ${fmtDec(flVol)} mL da solução-mãe` : "Informe as células desejadas em cada garrafa.";
     $("[data-scr]", body).textContent = crCells ? fmtInt(crCells) : "—";
-    $("[data-scrf]", body).innerHTML = crCells ? `${plural(nCr, "criotubo", "criotubos")} · ${fmtDec(crMed)} mL de meio de congelamento` : cryoOn ? "Informe o número de criotubos e o volume." : "Congelamento não selecionado.";
+    $("[data-scrf]", body).innerHTML = crCells ? `${sci(crCells)} células · ${plural(nCr, "criotubo", "criotubos")} · ${fmtDec(crMed)} mL de meio de congelamento` : cryoOn ? "Informe o número de criotubos e o volume." : "Congelamento não selecionado.";
     const left = crCells ? 0 : Math.max(0, remVol);
     $("[data-sleft]", body).innerHTML = fmtDec(left) + UNIT("mL");
-    $("[data-sleftf]", body).innerHTML = left > 1e-9 ? `≈ ${fmtInt(left * conc)} células não distribuídas` : "Todo o excedente foi distribuído.";
+    $("[data-sleftf]", body).innerHTML = left > 1e-9 ? `≈ ${fmtInt(left * conc)} células (${sci(left * conc)}) não distribuídas` : "Todo o excedente foi distribuído.";
     const al = $("[data-alert]", body); al.hidden = !msgs.length; al.innerHTML = msgs.join("<br />");
   }
 

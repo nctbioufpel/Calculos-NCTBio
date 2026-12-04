@@ -14,6 +14,7 @@
   const fmtDec = (n, d = 3) => n.toLocaleString("pt-BR", { minimumFractionDigits: 0, maximumFractionDigits: d });
   const decOf = (v) => { const n = parseFloat(String(v || "").replace(",", ".")); return isFinite(n) && n > 0 ? n : null; };
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  const sci = (n) => { if (!isFinite(n) || n <= 0) return ""; const e = Math.floor(Math.log10(n)); return ` (${(n / Math.pow(10, e)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} × 10<sup>${e}</sup>)`; };
 
   const DEF_PM = { format: "auto", pbsMode: "edge", layoutMode: "seq", pbsCols: [1, 12], pbsRows: [], blankCols: [], ctrlCols: [], colNames: {} };
   const blank = () => ({
@@ -102,7 +103,7 @@
     const parts = needs.map((n, i) => `Placa ${i + 1}: ${n ? fmtInt(n) : "—"}`).join(" · ") + (extra ? ` · outras placas desta contagem: ${fmtInt(extra)}` : "");
     const left = stock ? stock - tot : null;
     return `<div class="pb-sum"><span>${parts}</span>
-      <b>Total: ${fmtInt(tot)} células${aliq !== null ? ` · ${fmtDec(aliq)} mL da solução-mãe` : ""}${left !== null ? ` · ${left >= 0 ? `sobram ${fmtInt(left)} células` : `<em class="bad-t">faltam ${fmtInt(-left)} células</em>`}` : ""}</b></div>`;
+      <b>Total: ${fmtInt(tot)} células${sci(tot)}${aliq !== null ? ` · ${fmtDec(aliq)} mL da solução-mãe` : ""}${left !== null ? ` · ${left >= 0 ? `sobram ${fmtInt(left)} células${sci(left)}` : `<em class="bad-t">faltam ${fmtInt(-left)} células</em>`}` : ""}</b></div>`;
   }
   // solução-mãe: só a Placa 1 define o volume; sobras e divisão só aparecem na última placa
   const rv = $("#pResusp");

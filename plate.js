@@ -170,7 +170,7 @@
 
     // avisos
     if (Cm && list[0].C > Cm) msgs.push(`<strong>Solução-mãe muito diluída:</strong> a Densidade ${list[0].L} precisa de ${sci(list[0].C)} células/mL, mas a solução-mãe tem ${sci(Cm)} células/mL. Ressuspenda o pellet em um volume menor.`);
-    if (stock && need > stock) msgs.push(`<strong>Células insuficientes:</strong> você precisa de ${fmtInt(need)} células, mas a solução-mãe tem ${fmtInt(stock)}.`);
+    if (stock && need > stock) msgs.push(`<strong>Células insuficientes:</strong> você precisa de ${fmtInt(need)} células (${sci(need)}), mas a solução-mãe tem ${fmtInt(stock)} (${sci(stock)}).`);
     else if (stock && other && need + other > stock) msgs.push(`<strong>Células insuficientes para todas as placas:</strong> esta placa precisa de ${fmtInt(need)} e as outras placas de ${fmtInt(other)} (total ${fmtInt(need + other)}), mas a solução-mãe tem ${fmtInt(stock)}.`);
     list.forEach((s, k) => {
       if (s.take !== null && s.take > 0 && s.take < MIN_PIPETA) msgs.push(`<strong>Solução ${k + 1}:</strong> o volume a pipetar (${fmtDec(s.take * 1000, 1)} µL) é muito pequeno. Considere ressuspender em volume maior ou aumentar o volume preparado.`);

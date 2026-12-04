@@ -22,6 +22,25 @@
     });
   }
   window.AskYesNo = AskYesNo;
+
+  /* ---------- notação científica ao lado dos campos de quantidade de células ---------- */
+  const sciH = (n) => { const e = Math.floor(Math.log10(n)); return `${(n / Math.pow(10, e)).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} × 10<sup>${e}</sup>`; };
+  const isCellInput = (inp) => { const u = inp.nextElementSibling; return u && u.matches("em.u") && /^c[ée]lulas$/i.test(u.textContent.trim()); };
+  function hint(inp) {
+    if (!inp.matches || !inp.matches("input") || !isCellInput(inp)) return;
+    const u = inp.nextElementSibling;
+    let h = u.nextElementSibling;
+    if (!h || !h.classList.contains("sci-hint")) { h = document.createElement("small"); h.className = "sci-hint"; u.insertAdjacentElement("afterend", h); }
+    const d = inp.value.replace(/\D/g, ""), n = d ? Number(d) : 0;
+    h.innerHTML = n >= 10 ? sciH(n) : "";
+  }
+  const scan = (root) => { (root.querySelectorAll ? root.querySelectorAll("input.num") : []).forEach(hint); };
+  document.addEventListener("input", (e) => hint(e.target));
+  const startScan = () => {
+    scan(document);
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => { if (n.nodeType === 1) { if (n.matches("input.num")) hint(n); scan(n); } }))).observe(document.body, { childList: true, subtree: true });
+  };
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startScan); else startScan();
   // versão simples: a frase até o primeiro "?" vira o título, o resto vira o texto
   const escH = (t) => String(t ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
   window.ask = (msg, yes) => {

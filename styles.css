@@ -1359,3 +1359,7 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .pb-lastnote { background: #eef3ec; border: 1px dashed var(--tint-border, #c9d6c5); border-radius: 8px; padding: 10px 12px; font-size: 11px; color: var(--ink); margin: 6px 0 12px; }
 .yn-card { max-width: 420px; }
 .yn-txt { font-size: 12px; line-height: 1.6; color: var(--ink); margin: 6px 0 14px; }
+.sci-hint { font-family: var(--mono); font-size: 10px; color: var(--ink-soft); margin-left: 8px; white-space: nowrap; align-self: flex-end; padding-bottom: 4px; }
+.sci-hint:empty { display: none; }
+.dg-f .field-line { flex-wrap: wrap; }
+.dg-f .sci-hint { flex-basis: 100%; margin-left: 0; padding: 2px 0 0; order: 3; }

@@ -361,6 +361,12 @@
       window.Plates.select(batch.i).then(() => { openSave("plate"); if (modal.hidden) batch = null; });
       return;
     }
+    // salvou: a tela volta limpa (ajustes depois são feitos por "Editar registro" no histórico)
+    const clickClear = (k) => $$(`[data-clear="${k}"]`).forEach((b) => b.click());
+    if (rec.type === "sub" && window.SubClear) window.SubClear();
+    if (rec.type === "count") clickClear("count");
+    if (rec.type === "viab") clickClear("viab");
+    if (rec.type === "plate") { clickClear("plate"); clickClear("count"); }
     const nb = batch ? batch.n : 0; batch = null;
     toast(nb ? `${nb} placas salvas no histórico, cada uma em um registro. <a href="#hist">Ver histórico</a>` : `${TYPES[rec.type]}: registro salvo no histórico. <a href="#hist">Ver histórico</a>`);
   });

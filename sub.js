@@ -196,7 +196,7 @@
 
     const remCells = total !== null ? total - flCells : null;
     const remVol = res !== null ? res - flVol : null;
-    if (total && flCells > total) msgs.push(`<strong>Células insuficientes:</strong> as garrafas pedem ${fmtInt(flCells)} células, mas o falcon tem ${fmtInt(total)}. Reduza a quantidade de células ou de garrafas.`);
+    if (total && flCells > total) msgs.push(`<strong>Células insuficientes:</strong> as garrafas pedem ${fmtInt(flCells)} células (${sci(flCells)}), mas o falcon tem ${fmtInt(total)} (${sci(total)}). Reduza a quantidade de células ou de garrafas.`);
 
     // criotubos: o restante vai para um falcon → centrifugação → meio de congelamento
     let crCells = 0, crMedium = 0;
@@ -215,7 +215,7 @@
     if (okCr) { crCells = cryoPlan.reduce((x, p) => x + p.cells, 0); crMedium = sumV; }
     const step = $("#cryoStep");
     if (okCr) {
-      step.innerHTML = `Transfira o restante da ressuspensão (<b>${fmtDec(remVol)} mL</b> · ${fmtInt(remCells)} células) para um falcon, centrifugue e ressuspenda o pellet em <b>${sumV ? fmtDec(sumV) : "—"} mL</b> de meio de congelamento.`;
+      step.innerHTML = `Transfira o restante da ressuspensão (<b>${fmtDec(remVol)} mL</b> · ${fmtInt(remCells)} células · ${sci(remCells)}) para um falcon, centrifugue e ressuspenda o pellet em <b>${sumV ? fmtDec(sumV) : "—"} mL</b> de meio de congelamento.`;
     } else {
       step.textContent = "Transfira o restante da ressuspensão para um falcon, centrifugue e ressuspenda o pellet em meio de congelamento.";
       if (n && total && remCells !== null && remCells <= 0) msgs.push("<strong>Criotubos:</strong> não sobram células para congelar depois das garrafas.");
@@ -227,12 +227,12 @@
     $("#sumTot").innerHTML = total ? fmtInt(total) : "—";
     $("#sumTotF").innerHTML = total ? `Total de células no falcon · ${sci(total)}${res ? ` · em ${fmtDec(res)} mL de ressuspensão` : ""}` : "Total de células no falcon.";
     $("#sumFl").innerHTML = flCount ? fmtInt(flCells) : "—";
-    $("#sumFlF").innerHTML = flCount ? `${plural(flCount, "garrafa", "garrafas")} · ${fmtDec(flVol)} mL da ressuspensão` : "Informe as células desejadas em cada garrafa.";
+    $("#sumFlF").innerHTML = flCount ? `${sci(flCells)} células · ${plural(flCount, "garrafa", "garrafas")} · ${fmtDec(flVol)} mL da ressuspensão` : "Informe as células desejadas em cada garrafa.";
     $("#sumCr").innerHTML = n && crCells ? fmtInt(crCells) : "—";
-    $("#sumCrF").innerHTML = n && crCells ? `${plural(cryoPlan.length, "criotubo", "criotubos")} · ${fmtDec(remVol)} mL da ressuspensão → ${fmtDec(crMedium)} mL de meio de congelamento` : cryoOn.checked ? "Informe o número de criotubos e o volume." : "Congelamento não selecionado.";
+    $("#sumCrF").innerHTML = n && crCells ? `${sci(crCells)} células · ${plural(cryoPlan.length, "criotubo", "criotubos")} · ${fmtDec(remVol)} mL da ressuspensão → ${fmtDec(crMedium)} mL de meio de congelamento` : cryoOn.checked ? "Informe o número de criotubos e o volume." : "Congelamento não selecionado.";
     const left = res !== null && conc ? (n && crCells ? 0 : res - flVol) : null;
     $("#sumLeft").innerHTML = (left !== null ? fmtDec(Math.max(0, left)) : "—") + UNIT("mL");
-    $("#sumLeftF").innerHTML = left !== null && left > 1e-9 ? `≈ ${fmtInt(left * conc)} células não distribuídas` : left !== null ? "Toda a ressuspensão foi distribuída." : "";
+    $("#sumLeftF").innerHTML = left !== null && left > 1e-9 ? `≈ ${fmtInt(left * conc)} células (${sci(left * conc)}) não distribuídas` : left !== null ? "Toda a ressuspensão foi distribuída." : "";
 
     const al = $("#subAlert");
     al.hidden = !msgs.length;
@@ -289,8 +289,10 @@
   });
 
   /* ---------- limpar ---------- */
-  $("[data-clear-sub]").addEventListener("click", () => {
-    $$(".view-sub input[type=text], .view-sub input:not([type])").forEach((i) => (i.value = ""));
+  $("[data-clear-sub]").addEventListener("click", () => clearSub(true));
+  function clearSub(focus) {
+    $$(".view-sub input[type=text], .view-sub input:not([type]), .view-sub input[type=date]").forEach((i) => (i.value = ""));
+    $$(".view-sub select").forEach((s) => (s.value = ""));
     flasks = [{ size: "M", cells: "" }];
     cryoVols = [];
     cryoOn.checked = false;
@@ -299,8 +301,9 @@
     $("#cryoBox").hidden = true;
     renderFlasks(); renderCryo(); calc();
     $$(".view-sub input.num").forEach(fit);
-    qInputs[0].focus();
-  });
+    if (focus) qInputs[0].focus();
+  }
+  window.SubClear = () => { clearSub(false); renderStoreSelects(); };
 
   document.addEventListener("viewchange", (e) => { if (e.detail === "sub") setTimeout(() => { $$(".view-sub input.num").forEach(fit); renderStoreSelects(); }, 0); });
 
