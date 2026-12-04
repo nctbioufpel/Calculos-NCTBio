@@ -304,6 +304,24 @@
     if (focus) qInputs[0].focus();
   }
   window.SubClear = () => { clearSub(false); renderStoreSelects(); };
+  // estado para salvar/reabrir registros
+  window.SubState = {
+    get: () => ({ q: qInputs.map((i) => i.value), vol: sVol.value, res: sRes.value, flasks: flasks.map((f) => ({ ...f })), cryoOn: cryoOn.checked, cryoN: cryoN.value, cryoMode, cryoVol: cryoVol.value, cryoVols: cryoVols.slice() }),
+    set(s) {
+      if (!s) return;
+      qInputs.forEach((i, k) => (i.value = (s.q || [])[k] || ""));
+      sVol.value = s.vol || ""; sRes.value = s.res || "";
+      flasks = Array.isArray(s.flasks) && s.flasks.length ? s.flasks.map((f) => ({ size: f.size || "M", cells: f.cells || "" })) : [{ size: "M", cells: "" }];
+      cryoOn.checked = !!s.cryoOn; $("#cryoBox").hidden = !cryoOn.checked;
+      cryoN.value = s.cryoN || "";
+      cryoMode = s.cryoMode === "custom" ? "custom" : "equal";
+      $$("[data-cmode]").forEach((x) => x.classList.toggle("on", x.dataset.cmode === cryoMode));
+      $("#cryoVolEq").hidden = cryoMode !== "equal";
+      cryoVol.value = s.cryoVol || DEF_VOL; cryoVols = (s.cryoVols || []).slice();
+      renderFlasks(); renderCryo(); calc();
+      $$(".view-sub input.num").forEach(fit);
+    },
+  };
 
   document.addEventListener("viewchange", (e) => { if (e.detail === "sub") setTimeout(() => { $$(".view-sub input.num").forEach(fit); renderStoreSelects(); }, 0); });
 

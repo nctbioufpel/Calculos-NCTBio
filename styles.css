@@ -1332,7 +1332,7 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .reb-txt b { font-size: 13px; color: #3f2e00; }
 .reb-txt small { font-size: 10px; color: #7a5c10; }
 .reb-act { display: flex; gap: 8px; flex-wrap: wrap; }
-.app.rec-editing [data-hsave="count"], .app.rec-editing [data-hsave="plate"] { display: none; }
+.app[data-rec-edit="cp"] [data-hsave="count"], .app[data-rec-edit="cp"] [data-hsave="plate"], .app[data-rec-edit="viab"] [data-hsave="viab"], .app[data-rec-edit="sub"] [data-hsave="sub"] { display: none; }
 .ac-cvmax { width: 46px !important; }
 .ac-t td.cvw { color: #a05a00; font-weight: 700; }
 .ac-t tr.warn { font-size: inherit; padding: 0; background: none; border-radius: 0; }

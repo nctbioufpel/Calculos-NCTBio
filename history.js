@@ -162,6 +162,8 @@
   /* ---------- estado das telas (para reabrir o registro na tela original) ---------- */
   const wait = (ms) => new Promise((r) => setTimeout(r, ms));
   function captureForm(type) {
+    if (type === "viab") return { v: 1, viab: { t: $$("[data-t]").map((i) => i.value), s: $$("[data-s]").map((i) => i.value), vol: v("#vVol") } };
+    if (type === "sub") return window.SubState ? { v: 1, sub: window.SubState.get() } : null;
     if (type !== "count" && type !== "plate") return null;
     const f = { v: 1, count: { q: $$("[data-c]").map((i) => i.value), vol: v("#cVol") } };
     if (type === "plate") {
@@ -179,6 +181,16 @@
     const det = r.details || [];
     const d = (k) => { const x = det.find(([a, b]) => a === k && b !== null); return x ? String(x[1]) : ""; };
     const mlOff = (x) => (x || "").replace(/\s*mL$/, "").trim();
+    const quad = (x) => x.split("·").map((y) => y.trim()).map((y) => (y === "—" ? "" : y));
+    if (r.type === "viab") return { v: 0, viab: { t: quad(d("Total por quadrante")), s: quad(d("Coradas por quadrante")), vol: d("Volume no criotubo") === "—" ? "" : mlOff(d("Volume no criotubo")) } };
+    if (r.type === "sub") {
+      const SZ = { Pequena: "P", Média: "M", Grande: "G" };
+      const flasks = det.filter(([k, b]) => b !== null && /^Garrafa \d+/.test(k)).map(([k, b]) => ({ size: SZ[(k.split("·")[1] || "").trim().split(/\s/)[0]] || "M", cells: (/^([\d.]+) células/.exec(b) || [])[1] || "" }));
+      const tubes = det.filter(([k, b]) => b !== null && /^Criotubo \d+/.test(k)).map(([, b]) => (/^([\d,]+) mL/.exec(b) || [])[1] || "");
+      const eq = tubes.length && tubes.every((x) => x === tubes[0]);
+      return { v: 0, sub: { q: quad(d("Quadrantes")), vol: mlOff(d("Volume no falcon")), res: d("Volume da ressuspensão") === "—" ? "" : mlOff(d("Volume da ressuspensão")),
+        flasks, cryoOn: tubes.length > 0, cryoN: tubes.length ? String(tubes.length) : "", cryoMode: eq || !tubes.length ? "equal" : "custom", cryoVol: eq ? tubes[0] : "1,5", cryoVols: eq ? [] : tubes } };
+    }
     const f = { v: 0, count: { q: d("Quadrantes").split("·").map((x) => x.trim()).map((x) => (x === "—" ? "" : x)), vol: d("Volume no falcon") === "—" ? "" : mlOff(d("Volume no falcon")) } };
     if (r.type === "plate") {
       const multi = det.some(([k, b]) => b === null && /várias densidades/.test(k));
@@ -193,11 +205,36 @@
     }
     return f;
   }
-  function clearForms() { $$('[data-clear="count"], [data-clear="plate"]').forEach((b) => b.click()); }
+  const VIEW_OF = { count: "count", plate: "plate", viab: "viab", sub: "sub" };
+  const EDIT_VIEWS = { count: [".view-count", ".view-plate"], plate: [".view-count", ".view-plate"], viab: [".view-viab"], sub: [".view-sub"] };
+  function clearForms(type) {
+    if (type === "viab") return $$('[data-clear="viab"]').forEach((b) => b.click());
+    if (type === "sub") return window.SubClear && window.SubClear();
+    $$('[data-clear="count"], [data-clear="plate"]').forEach((b) => b.click());
+  }
+  function setWho(k, r) {
+    fillWho();
+    const row = $(`.who-row[data-who="${k}"]`);
+    if (row) { const sl = $(".who-line", row), sp = $(".who-person", row); if (r.lin) sl.value = r.lin; if (r.pes) sp.value = r.pes; }
+  }
   async function applyForm(f, r) {
+    const setv = (el, val, ev = "input") => { if (!el) return; el.value = val ?? ""; el.dispatchEvent(new Event(ev, { bubbles: true })); };
+    if (r.type === "viab" || r.type === "sub") {
+      clearForms(r.type);
+      await wait(40);
+      if (r.type === "viab" && f.viab) {
+        $$("[data-t]").forEach((i, k) => setv(i, (f.viab.t || [])[k] || ""));
+        $$("[data-s]").forEach((i, k) => setv(i, (f.viab.s || [])[k] || ""));
+        setv($("#vVol"), f.viab.vol);
+      }
+      if (r.type === "sub" && f.sub && window.SubState) window.SubState.set(f.sub);
+      await wait(40);
+      setWho(r.type, r);
+      document.activeElement && document.activeElement.blur && document.activeElement.blur();
+      return;
+    }
     clearForms();
     await wait(40);
-    const setv = (el, val, ev = "input") => { if (!el) return; el.value = val ?? ""; el.dispatchEvent(new Event(ev, { bubbles: true })); };
     $$("[data-c]").forEach((i, k) => setv(i, (f.count.q || [])[k] || ""));
     setv($("#cVol"), f.count.vol);
     if (r.type === "plate" && f.plate) {
@@ -226,7 +263,7 @@
     if (!r) return;
     if (recEdit && recEdit.id !== id && !(await window.ask("Outro registro está em edição. Descartar as alterações dele?"))) return;
     recEdit = { id, type: r.type, rec: r, sig: null };
-    location.hash = "#" + (r.type === "plate" ? "plate" : "count");
+    location.hash = "#" + (VIEW_OF[r.type] || "count");
     await wait(30);
     await applyForm(r.form || formFromDetails(r), r);
     await wait(80);
@@ -236,13 +273,16 @@
     if (!r.form) toast("Registro antigo: os campos foram recuperados dos dados salvos. Confira antes de salvar.", true);
   }
   function endRecEdit(go) {
-    recEdit = null; showEditBars(); clearForms();
+    const tp = recEdit ? recEdit.type : null;
+    recEdit = null; showEditBars(); clearForms(tp);
     if (go) location.hash = "#hist";
   }
   function showEditBars() {
-    document.querySelector(".app").classList.toggle("rec-editing", !!recEdit);
+    const app = document.querySelector(".app");
+    app.classList.toggle("rec-editing", !!recEdit);
+    app.dataset.recEdit = recEdit ? (recEdit.type === "count" || recEdit.type === "plate" ? "cp" : recEdit.type) : "";
     if (window.Plates) window.Plates.render();
-    $$(".view-count, .view-plate").forEach((view) => {
+    $$(".view-count, .view-plate, .view-viab, .view-sub").forEach((view) => {
       let bar = $(".rec-edit-bar", view);
       if (!bar) {
         bar = document.createElement("div"); bar.className = "rec-edit-bar";
@@ -251,8 +291,8 @@
         else if (back) (back.parentElement !== view ? back.parentElement : back).insertAdjacentElement("afterend", bar);
         else view.prepend(bar);
       }
-      bar.hidden = !recEdit;
-      if (!recEdit) return;
+      bar.hidden = !recEdit || !EDIT_VIEWS[recEdit.type].some((sel) => view.matches(sel));
+      if (bar.hidden) return;
       const r = recEdit.rec;
       const hint = recEdit.type === "plate" ? (view.classList.contains("view-count") ? "Altere a contagem aqui; o plaqueamento continua na tela seguinte." : "A contagem deste registro está na tela de Contagem.") : "";
       bar.innerHTML = `<div class="reb-txt"><b>Editando registro</b><span>${esc(TYPES[r.type])} · ${fmtDate(r.data)}${r.lin ? " · " + esc(r.lin) : ""}${r.pass ? " P" + esc(r.pass) : ""}</span>${hint ? `<small>${hint}</small>` : ""}</div>
@@ -559,7 +599,7 @@
       const id = ed.dataset.hedit;
       const er = load().find((x) => x.id === id);
       if (er && er.type === "abs" && er.abs && window.AbsView) { window.AbsView.load(id); return; }   // leitura: edita na própria tela de citotoxicidade
-      if (er && (er.type === "count" || er.type === "plate")) { startRecEdit(id); return; }              // contagem/plaqueamento: reabre a tela original
+      if (er && ["count", "plate", "viab", "sub"].includes(er.type)) { startRecEdit(id); return; }       // reabre a tela original do registro
       if (!canEdit()) { pendingEdit = id; if (window.Auth) window.Auth.ask(); return; }
       editing = editing === id ? null : id; emap = null; emapId = null; render(); return;
     }

@@ -139,7 +139,7 @@
   });
   function syncClear() {
     if (!clearAll) return;
-    const many = plates.length > 1, editing = document.querySelector(".app").classList.contains("rec-editing");
+    const many = plates.length > 1, editing = document.querySelector(".app").dataset.recEdit === "cp";
     clearOne.hidden = !many || editing;
     clearOne.dataset.confirmText = `Só os campos da Placa ${cur + 1} serão apagados (células, poços, volumes, densidades, formato, PBS, blank e nomes). As outras placas e o volume da solução-mãe continuam.`;
     clearAll.innerHTML = many ? clearAllHtml.replace("Limpar campos", "Limpar todas as placas") : clearAllHtml;
@@ -149,7 +149,7 @@
   function render() {
     syncLocks();
     syncClear();
-    const editing = document.querySelector(".app").classList.contains("rec-editing");
+    const editing = document.querySelector(".app").dataset.recEdit === "cp";
     bar.innerHTML = `
       <div class="pb-row">
         <span class="pb-lab">Placas desta contagem</span>
