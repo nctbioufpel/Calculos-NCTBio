@@ -1363,3 +1363,19 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .sci-hint:empty { display: none; }
 .dg-f .field-line { flex-wrap: wrap; }
 .dg-f .sci-hint { flex-basis: 100%; margin-left: 0; padding: 2px 0 0; order: 3; }
+/* leitura registrada / pendente nos plaqueamentos */
+.rd-badge { display: inline-flex; align-items: center; gap: 5px; margin-left: 8px; font-size: 9.5px; font-weight: 600; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.rd-badge.ok { background: #dcefd6; color: #2c6a2a; border: 1px solid #b4d8aa; }
+.rd-badge.no { background: #fff1cc; color: #8a5a00; border: 1px solid #ecc96a; }
+.rd-dot { width: 7px; height: 7px; border-radius: 50%; background: #e0a100; display: inline-block; flex: none; }
+.hrec.rd-no { box-shadow: inset 3px 0 0 #e8b23a; }
+.hrec.rd-ok { box-shadow: inset 3px 0 0 #8cc47d; }
+.hnr { display: flex; align-items: center; gap: 12px; margin: 0 0 10px; }
+.hnr[hidden] { display: none; }
+.hnr-btn { display: inline-flex; align-items: center; gap: 7px; font-size: 10.5px; padding: 6px 12px; border-radius: 16px; border: 1px solid #ecc96a; background: #fff8e3; color: #6e4b00; cursor: pointer; }
+.hnr-btn b { background: #e8b23a; color: #fff; border-radius: 9px; padding: 0 7px; font-size: 10px; }
+.hnr-btn.on { background: #e8b23a; color: #fff; border-color: #d39c1c; }
+.hnr-btn.on b { background: #fff; color: #8a5a00; }
+.hnr-btn.on .rd-dot { background: #fff; }
+.rd-list { font-size: 10.5px; color: var(--ink); margin: 6px 0 10px; }
+.rd-list small { color: var(--muted); }

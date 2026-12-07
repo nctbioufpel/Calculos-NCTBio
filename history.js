@@ -421,6 +421,7 @@
 
   /* ---------- tela do histórico ---------- */
   let tab = "";
+  let onlyNoRead = false;
   const open = new Set();
   // mini-mapa da placa salvo no registro
   function mapHtml(m) {
@@ -553,17 +554,29 @@
     $$("[data-hc]").forEach((el) => { const k = el.dataset.hc; el.textContent = all.filter((r) => !k || GROUP(r.type) === k).length; });
     const hc = $("#histHomeCount"); if (hc) hc.textContent = all.length ? `· ${all.length} ${all.length === 1 ? "registro" : "registros"}` : "";
     const q = ($("#hSearch").value || "").toLowerCase();
+    // leituras de absorbância ligadas a cada plaqueamento
+    const reads = {};
+    all.forEach((r) => { if (r.type === "abs" && r.abs && r.abs.ref) (reads[r.abs.ref] = reads[r.abs.ref] || []).push(r); });
+    const needsRead = (r) => r.type === "plate" && r.map && !reads[r.id];
+    const pending = all.filter(needsRead).length;
+    let fb = $("#hNoRead");
+    if (!fb) { fb = document.createElement("div"); fb.id = "hNoRead"; fb.className = "hnr"; $("#hList").insertAdjacentElement("beforebegin", fb); }
+    const showF = (!tab || tab === "count") && (pending || onlyNoRead);
+    fb.hidden = !showF;
+    if (!showF) onlyNoRead = false;
+    fb.innerHTML = showF ? `<button type="button" class="hnr-btn${onlyNoRead ? " on" : ""}" data-noread><span class="rd-dot"></span>${onlyNoRead ? "Mostrando só plaqueamentos sem leitura" : "Ver só plaqueamentos sem leitura"} <b>${pending}</b></button>${onlyNoRead ? '<button type="button" class="link-btn" data-noread>mostrar todos</button>' : ""}` : "";
     const items = all.filter((r) => !tab || GROUP(r.type) === tab)
+      .filter((r) => !onlyNoRead || needsRead(r))
       .filter((r) => !q || [r.lin, r.pes, r.obs, TYPES[r.type], fmtDate(r.data)].join(" ").toLowerCase().includes(q))
       .sort((a, b) => (b.data + b.ts).localeCompare(a.data + a.ts));
     $("#hList").innerHTML = items.length ? items.map((r) => {
       const isOpen = open.has(r.id);
       return `
-      <article class="hrec${isOpen ? " open" : ""}">
+      <article class="hrec${isOpen ? " open" : ""}${r.type === "plate" && r.map ? (reads[r.id] ? " rd-ok" : " rd-no") : ""}">
         <div class="hrec-head" data-hopen="${r.id}" role="button" tabindex="0">
           <div class="hrec-date"><b>${fmtDate(r.data)}</b><span>${fmtTime(r.ts)}</span></div>
           <div class="hrec-main">
-            <div class="hrec-title"><span class="tag ht-${GROUP(r.type)}">${TYPES[r.type].toUpperCase()}</span><b>${esc(r.lin || "Linhagem não informada")}</b>${r.pass ? `<span class="hrec-pass">P${esc(r.pass)}</span>` : ""}</div>
+            <div class="hrec-title"><span class="tag ht-${GROUP(r.type)}">${TYPES[r.type].toUpperCase()}</span><b>${esc(r.lin || "Linhagem não informada")}</b>${r.pass ? `<span class="hrec-pass">P${esc(r.pass)}</span>` : ""}${r.type === "plate" && r.map ? (reads[r.id] ? `<span class="rd-badge ok" title="Leitura de absorbância registrada">✓ ${reads[r.id].length > 1 ? reads[r.id].length + " leituras" : "Leitura registrada"}</span>` : `<span class="rd-badge no" title="Ainda não há leitura de absorbância para esta placa"><span class="rd-dot"></span>Sem leitura</span>`) : ""}</div>
             <div class="hrec-sum">${r.summary.map(([k, val]) => `<span><em>${esc(k)}</em> ${esc(val)}</span>`).join("")}</div>
             ${r.pes || r.obs ? `<div class="hrec-meta">${r.pes ? esc(r.pes) : ""}${r.pes && r.obs ? " · " : ""}${r.obs ? `<i>${esc(r.obs)}</i>` : ""}</div>` : ""}
           </div>
@@ -572,6 +585,7 @@
         ${isOpen ? `
         <div class="hrec-body">
           ${r.map ? mapHtml(r.map) : ""}
+          ${r.type === "plate" && reads[r.id] ? `<p class="rd-list"><b>Leituras desta placa:</b> ${reads[r.id].map((a) => `${fmtDate(a.data)}${a.abs.wl ? " · " + esc(a.abs.wl) + " nm" : ""}${a.abs.cond ? " · " + esc(a.abs.cond) : ""}`).join(" | ")} <small>(aba Leituras)</small></p>` : ""}
           <dl>${(r.abs && r.abs.an && r.abs.an.length ? r.details.filter(((on) => ([k, val]) => { if (val === null) on = !/^Viabilidade · /.test(k); return on; })(true)) : r.details).map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
           ${editing === r.id ? editForm(r) : ""}
           ${r.abs && window.AbsView ? window.AbsView.photosHtml(r.abs) : ""}
@@ -586,6 +600,7 @@
       </article>`;
     }).join("") : `<p class="empty">${all.length ? "Nenhum registro encontrado." : "Nenhum registro salvo ainda. Use “Salvar no histórico” nas telas de cálculo."}</p>`;
   }
+  document.addEventListener("click", (e) => { if (e.target.closest("[data-noread]")) { onlyNoRead = !onlyNoRead; render(); } });
   $("#hTabs").addEventListener("click", (e) => {
     const b = e.target.closest("[data-htab]"); if (!b) return;
     tab = b.dataset.htab;
