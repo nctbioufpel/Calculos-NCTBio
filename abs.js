@@ -37,6 +37,14 @@
   let editId = null;         // leitura já salva que está sendo revista
 
   const wellType = (i) => (rec && rec.map ? rec.map.wells[i] : null);
+  // leitura sempre com pelo menos 3 casas decimais (0,55 → 0,550); mais casas são mantidas
+  const fmtAbs = (x) => {
+    const raw = String(x ?? "").trim().replace(".", ",");
+    const n = parseFloat(raw.replace(",", "."));
+    if (raw === "" || !isFinite(n)) return raw;
+    const dec = (raw.split(",")[1] || "").length;
+    return n.toFixed(Math.max(3, dec)).replace(".", ",");
+  };
   const parseVal = (t) => { const n = parseFloat(String(t || "").replace(",", ".")); return isFinite(n) ? n : null; };
 
   /* ---------- plaqueamento ---------- */
@@ -121,6 +129,10 @@
     $("#absStatus").innerHTML = `${filled} de ${need.length} poços de amostra, controle e blank preenchidos` +
       (low ? ` · <b class="warn-t">${low} leituras duvidosas</b>` : "") + (bad ? ` · <b class="bad-t">${bad} valores inválidos</b>` : "");
   }
+  $("#absGrid").addEventListener("change", (e) => {
+    const el = e.target.closest("[data-ai]"); if (!el || el.value === "" || parseVal(el.value) === null) return;
+    el.value = fmtAbs(el.value); vals[+el.dataset.ai] = el.value;
+  });
   $("#absGrid").addEventListener("input", (e) => {
     const el = e.target.closest("[data-ai]"); if (!el) return;
     const i = +el.dataset.ai;
@@ -158,7 +170,7 @@
       if (cells[0] && /^[A-Ha-h]$/.test(cells[0])) { r = ROWS.indexOf(cells[0].toUpperCase()); cells = cells.slice(1); }
       const nums = cells.filter((x) => /^-?\d+([.,]\d+)?$/.test(x));
       if (!nums.length || r >= R) return;
-      nums.slice(0, C).forEach((v, c) => { const i = r * C + c, wt = wellType(i); if (wt && wt.t === "pbs") return; vals[i] = v.replace(".", ","); flag[i] = ""; });
+      nums.slice(0, C).forEach((v, c) => { const i = r * C + c, wt = wellType(i); if (wt && wt.t === "pbs") return; vals[i] = fmtAbs(v); flag[i] = ""; });
       r++;
     });
     $("#absPaste").hidden = true; $("#absPasteTxt").value = "";
@@ -399,7 +411,7 @@
         if (seen.has(i)) return; seen.add(i);
         const wt = wellType(i);
         if (wt && wt.t === "pbs") { skipped++; return; }
-        vals[i] = t.v.replace(".", ","); flag[i] = t.conf < 75 ? "low" : "ocr"; placed++;
+        vals[i] = fmtAbs(t.v); flag[i] = t.conf < 75 ? "low" : "ocr"; placed++;
       });
       let expected = 0;
       for (let r = r0; r < r0 + nr; r++) for (let c = c0; c < c0 + nc; c++) { const wt = wellType(r * C + c); if (!wt || wt.t !== "pbs") expected++; }
@@ -500,7 +512,7 @@
         const i = r * a.C + c, w = map ? map.wells[i] : null, v = a.values[i];
         const t = w ? w.t : "empty";
         if (t === "pbs") { h += `<span class="ag-in ag-off"></span>`; continue; }
-        h += `<span class="ag-in t-${t}" style="${w && (t === "cell" || t === "ctl") ? `--c:${COL[w.g] || "#cfe6c8"}` : ""}">${v === null || v === undefined ? "" : String(v).replace(".", ",")}</span>`;
+        h += `<span class="ag-in t-${t}" style="${w && (t === "cell" || t === "ctl") ? `--c:${COL[w.g] || "#cfe6c8"}` : ""}">${v === null || v === undefined ? "" : fmtAbs(v)}</span>`;
       }
     }
     return h + "</div></div>";
@@ -521,7 +533,7 @@
     if (!a || !a.abs) return H().toast("Leitura não encontrada.", true);
     if (!plateRecs().find((x) => x.id === a.abs.ref)) return H().toast("O plaqueamento de origem desta leitura não está mais no histórico.", true);
     refresh(a.abs.ref);
-    vals = a.abs.values.map((v) => (v === null || v === undefined ? "" : String(v).replace(".", ",")));
+    vals = a.abs.values.map((v) => (v === null || v === undefined ? "" : fmtAbs(v)));
     flag = Array(R * C).fill("");
     $("#absWl").value = a.abs.wl || ""; $("#absCond").value = a.abs.cond || ""; $("#absDate").value = a.data || today();
     imgs = (a.abs.imgs || []).map((x) => ({ id: uid(), url: x.url, saved: true, rot: 0, part: x.part || "full", r0: x.r0 || 0, c0: x.c0 || 0, nr: x.nr || R, nc: x.nc || C, status: "" }));
