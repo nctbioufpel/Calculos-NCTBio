@@ -332,18 +332,10 @@
     const ns = [...new Set(G.map((g) => g.n))];
     const lines = G.map((g) => `${g.label}: ${nf(g.pct, 1)} % ± ${nf(g.sdp, 1)} %${g.letter ? ` (${g.letter})` : ""}${ns.length > 1 ? ` · n = ${g.n}` : ""}`);
     const cap = `Viabilidade celular em relação ao controle (média ± DP${ns.length === 1 ? `, n = ${ns[0]} poços por grupo` : ""})${res.stats && G.some((g) => g.letter) ? ". Letras iguais indicam ausência de diferença estatística (ANOVA de uma via + Tukey, p < 0,05)" : ""}.`;
-    return `<div class="ac-text"><div class="ac-text-head"><b>Resultados para o texto</b><button type="button" class="link-btn" data-copytxt>copiar</button></div>
+    return `<div class="ac-text">
       <p class="ac-text-cap">${esc(cap)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
   }
   const pairsHtml = (st) => st.pairs.map(([x, y, p]) => `<span${p < 0.05 ? ' class="sg"' : ""}>${esc(x)} × ${esc(y)}: p ${p < 0.001 ? "< 0,001" : "= " + nf(p, 3)}${p < 0.05 ? " *" : ""}</span>`).join("");
-  document.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-copytxt]"); if (!b) return;
-    const box = b.closest(".ac-text");
-    const txt = [box.querySelector(".ac-text-cap").textContent, ...[...box.querySelectorAll("li")].map((li) => li.textContent)].join("\n");
-    const done = () => { b.textContent = "copiado!"; setTimeout(() => (b.textContent = "copiar"), 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => { prompt("Copie o texto:", txt); });
-    else prompt("Copie o texto:", txt);
-  });
   function resHtml(a, res) {
     if (!res) return "";
     const b = res.blankFrom === "none" ? `Sem poços de blank com leitura — nada subtraído${res.blankMan !== null ? "" : ""}` :
