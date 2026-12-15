@@ -1379,3 +1379,14 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .hnr-btn.on .rd-dot { background: #fff; }
 .rd-list { font-size: 10.5px; color: var(--ink); margin: 6px 0 10px; }
 .rd-list small { color: var(--muted); }
+/* resultados para o texto + comparações (edição e visualização) */
+.ac-text { background: #f4f7f3; border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 12px; margin-top: 10px; }
+.ac-text-head { display: flex; justify-content: space-between; align-items: center; font-size: 11px; color: var(--ink); margin-bottom: 4px; }
+.ac-text-cap { font-size: 10.5px; color: var(--ink-soft); margin: 0 0 6px; line-height: 1.5; }
+.ac-text ul { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ink); line-height: 1.7; user-select: text; }
+.hres-an .hres-img { max-width: 760px; margin-bottom: 10px; }
+.hres-pairs { margin-top: 10px; font-size: 11px; color: var(--ink); }
+.hres-pairs summary { cursor: pointer; font-weight: 600; font-size: 11px; color: var(--ink); }
+.hres-pairs .ac-pairs { margin-top: 6px; }
+.hres-pairs .ac-pairs, .ac-pairs { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 3px 16px; }
+.ac-pairs[hidden] { display: none; }

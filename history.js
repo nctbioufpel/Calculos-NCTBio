@@ -588,6 +588,7 @@
           ${r.type === "plate" && reads[r.id] ? `<p class="rd-list"><b>Leituras desta placa:</b> ${reads[r.id].map((a) => `${fmtDate(a.data)}${a.abs.wl ? " · " + esc(a.abs.wl) + " nm" : ""}${a.abs.cond ? " · " + esc(a.abs.cond) : ""}`).join(" | ")} <small>(aba Leituras)</small></p>` : ""}
           <dl>${(r.abs && r.abs.an && r.abs.an.length ? r.details.filter(((on) => ([k, val]) => { if (val === null) on = !/^Viabilidade · /.test(k); return on; })(true)) : r.details).map(([k, val]) => (val === null ? `<dt class="sec">${esc(k)}</dt>` : `<dt>${esc(k)}</dt><dd>${esc(val || "—")}</dd>`)).join("")}</dl>
           ${editing === r.id ? editForm(r) : ""}
+          ${r.abs ? ((pl) => (pl && pl.map ? mapHtml(pl.map) : ""))(load().find((x) => x.id === r.abs.ref)) : ""}
           ${r.abs && window.AbsView ? window.AbsView.photosHtml(r.abs) : ""}
           ${r.abs && window.AbsView ? window.AbsView.gridHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}
           ${r.abs && window.AbsCalc ? window.AbsCalc.resultsHtml(r.abs, load().find((x) => x.id === r.abs.ref)) : ""}

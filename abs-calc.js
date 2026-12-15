@@ -325,6 +325,25 @@
     }
     return h + "</div>";
   }
+  // linhas prontas para o texto do artigo: "Grupo: 140,7 % ± 29,2 % (A)"
+  function textBlock(res) {
+    const G = res.G.filter((g) => g.pct !== null);
+    if (!G.length) return "";
+    const ns = [...new Set(G.map((g) => g.n))];
+    const lines = G.map((g) => `${g.label}: ${nf(g.pct, 1)} % ± ${nf(g.sdp, 1)} %${g.letter ? ` (${g.letter})` : ""}${ns.length > 1 ? ` · n = ${g.n}` : ""}`);
+    const cap = `Viabilidade celular em relação ao controle (média ± DP${ns.length === 1 ? `, n = ${ns[0]} poços por grupo` : ""})${res.stats && G.some((g) => g.letter) ? ". Letras iguais indicam ausência de diferença estatística (ANOVA de uma via + Tukey, p < 0,05)" : ""}.`;
+    return `<div class="ac-text"><div class="ac-text-head"><b>Resultados para o texto</b><button type="button" class="link-btn" data-copytxt>copiar</button></div>
+      <p class="ac-text-cap">${esc(cap)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+  }
+  const pairsHtml = (st) => st.pairs.map(([x, y, p]) => `<span${p < 0.05 ? ' class="sg"' : ""}>${esc(x)} × ${esc(y)}: p ${p < 0.001 ? "< 0,001" : "= " + nf(p, 3)}${p < 0.05 ? " *" : ""}</span>`).join("");
+  document.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-copytxt]"); if (!b) return;
+    const box = b.closest(".ac-text");
+    const txt = [box.querySelector(".ac-text-cap").textContent, ...[...box.querySelectorAll("li")].map((li) => li.textContent)].join("\n");
+    const done = () => { b.textContent = "copiado!"; setTimeout(() => (b.textContent = "copiar"), 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(txt).then(done, () => { prompt("Copie o texto:", txt); });
+    else prompt("Copie o texto:", txt);
+  });
   function resHtml(a, res) {
     if (!res) return "";
     const b = res.blankFrom === "none" ? `Sem poços de blank com leitura — nada subtraído${res.blankMan !== null ? "" : ""}` :
@@ -357,8 +376,9 @@
         Letras pelo teste de Tukey (p &lt; 0,05): grupos com a mesma letra não diferem entre si.
         <button type="button" class="link-btn" data-relet>recalcular letras</button>
         <button type="button" class="link-btn" data-pairs>ver comparações</button>
-        <div class="ac-pairs" hidden>${st.pairs.map(([x, y, p]) => `<span${p < 0.05 ? ' class="sg"' : ""}>${esc(x)} × ${esc(y)}: p ${p < 0.001 ? "< 0,001" : "= " + nf(p, 3)}</span>`).join("")}</div>`
-        : "Estatística: são necessários pelo menos 2 grupos com 2 ou mais poços."}</div>`;
+        <div class="ac-pairs" hidden>${pairsHtml(st)}</div>`
+        : "Estatística: são necessários pelo menos 2 grupos com 2 ou mais poços."}</div>
+      ${textBlock(res)}`;
   }
   function cardHtml(a, k) {
     return `<div class="ac-card" data-an="${a.id}">
@@ -544,15 +564,14 @@
         const st = res.stats;
         return `<div class="hres-an">
           <div class="hmap-title mono">${esc(a.name.toUpperCase())}</div>
-          <div class="hres-grid">
-            <div class="hres-img"><img src="${img}" alt="Gráfico de viabilidade — ${esc(a.name)}" draggable="false" oncontextmenu="return false" /></div>
-            <div>
-              <table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Viabilidade %</th><th>DP %</th><th>CV %</th><th>Letra</th></tr></thead><tbody>
-              ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? '<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>' : ""}${esc(g.label)}</td><td>${g.n}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
-              </tbody></table>
-              <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)} · letras pelo teste de Tukey (p &lt; 0,05)` : ""}</p>
-            </div>
-          </div></div>`;
+          <div class="hres-img"><img src="${img}" alt="Gráfico de viabilidade — ${esc(a.name)}" draggable="false" oncontextmenu="return false" /></div>
+          <div class="ac-tw"><table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Abs. média<small>− blank</small></th><th>DP</th><th>Viabilidade %</th><th>DP %</th><th>CV %</th><th>Letra</th></tr></thead><tbody>
+          ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? `<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>` : ""}${esc(g.label)}</td><td>${g.n}</td><td>${nf(g.mean, 3)}</td><td>${nf(g.sd, 3)}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
+          </tbody></table></div>
+          <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)}${st.p < 0.05 ? " — há diferença entre os grupos" : " — sem diferença significativa entre os grupos"} · letras pelo teste de Tukey (p &lt; 0,05)` : ""}</p>
+          ${textBlock(res)}
+          ${st ? `<details class="hres-pairs"><summary>Comparações entre os grupos (Tukey)</summary><p class="hres-note">Cada par de grupos e o valor de p. Em negrito e com * os pares com diferença significativa (p &lt; 0,05).</p><div class="ac-pairs">${pairsHtml(st)}</div></details>` : ""}
+          </div>`;
       }).join("") + `</div>`;
     },
     _test: { ptukey, pF, letters, compute: (a) => compute(a), state: () => an },
