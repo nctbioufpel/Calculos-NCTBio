@@ -94,7 +94,7 @@
     view.classList.remove("has-rec");
     setEdit(null);
     $("#absRecInfo").innerHTML = ""; $("#absGrid").innerHTML = ""; $("#absStatus").innerHTML = ""; $("#absLegend").innerHTML = "";
-    $("#absWl").value = "570"; $("#absDate").value = today(); $("#absCond").value = "";
+    $("#absWl").value = ""; $("#absDate").value = ""; $("#absCond").value = "";   // dados da leitura sempre em branco numa leitura nova
     $("#absPaste").hidden = true; $("#absPasteTxt").value = "";
     renderImgs();
     fillRecSelect("");
@@ -509,7 +509,6 @@
   /* ---------- abrir / acesso ---------- */
   function refresh(selId) {
     fillRecSelect(selId !== undefined ? selId : rec ? rec.id : "");
-    if (!$("#absDate").value) $("#absDate").value = today();
     if (selId !== undefined) setRec(selId);
   }
   $("#absRec").addEventListener("change", async (e) => {
@@ -541,17 +540,24 @@
       goAbs();
       setTimeout(() => { loadAbs(id); setTimeout(() => { const s = $("#acList"); if (s) s.scrollIntoView({ behavior: "smooth", block: "start" }); }, 100); }, 0);
     },
-    open(id) {
+    async open(id) {
       if (!canEdit()) { pendingOpen = id; if (window.Auth) window.Auth.ask(); return; }
+      // leitura nova a partir do histórico: começa do zero (só com o plaqueamento escolhido)
+      if (!editId && hasDraft() && (!rec || rec.id !== id) && !(await window.ask("Há uma leitura não salva em andamento em outro plaqueamento. Descartar e começar a nova?"))) { goAbs(); return; }
+      if (editId || !rec || rec.id !== id || !hasDraft()) resetAll();
       goAbs();
       setTimeout(() => refresh(id), 0);
     },
   };
   if (window.Auth) window.Auth.onChange((m) => { if (m === "edit" && pendingOpen) { const id = pendingOpen; pendingOpen = null; if (id.startsWith("load:")) window.AbsView.load(id.slice(5)); else window.AbsView.open(id); } else if (m !== "edit") pendingOpen = null; });
+  // valores, fotos ou análises já começados nesta tela (ainda não salvos)
+  function hasDraft() { return vals.some((v) => v !== "") || imgs.length > 0; }
   document.addEventListener("viewchange", (e) => {
     if (e.detail !== "abs") return;
-    skipReset = false;
-    refresh();   // ao voltar para a tela, mantém o que estava (limpa só ao salvar ou em "limpar")
+    if (skipReset) { skipReset = false; refresh(); return; }   // aberto pelos botões do histórico
+    // entrando pelo menu: mantém só uma leitura nova em andamento (com valores ou fotos);
+    // plaqueamento apenas escolhido, ou edição abandonada de uma leitura salva, recomeçam do zero
+    if (editId || !hasDraft()) resetAll(); else refresh();
   });
   document.addEventListener("bankdata", () => { if (view.offsetParent) fillRecSelect(rec ? rec.id : ""); });
 })();
