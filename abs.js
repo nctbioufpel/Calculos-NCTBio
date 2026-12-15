@@ -212,7 +212,7 @@
     const files = [...e.target.files]; e.target.value = "";
     files.forEach((f) => {
       const n = imgs.length;
-      const part = files.length === 2 ? (n % 2 === 0 ? "top" : "bottom") : "full";
+      const part = files.length === 2 ? (n % 2 === 0 ? "left" : "right") : "full";
       imgs.push({ id: uid(), file: f, url: URL.createObjectURL(f), rot: 0, part, r0: 0, c0: 0, nr: R, nc: C, status: "" });
     });
     renderImgs();
