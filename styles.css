@@ -1399,3 +1399,12 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .ac-bt { min-width: 0; width: auto; margin-bottom: 10px; }
 .ac-bt th, .ac-bt td { padding-right: 22px; }
 .ac-bt tr.ac-wrow td { padding-right: 10px; }
+/* tamanho do efeito e poder */
+.st-help { margin-top: 8px; font-size: 10.5px; color: var(--ink); }
+.st-help summary { cursor: pointer; font-weight: 600; color: var(--ink); }
+.st-help-t { border-collapse: collapse; margin: 6px 0; font-size: 10.5px; width: 100%; }
+.st-help-t th, .st-help-t td { text-align: left; padding: 4px 8px; border-bottom: 1px solid #e6e9e4; vertical-align: top; }
+.st-help-t th { font-weight: 500; color: var(--ink-soft); font-size: 9.5px; }
+.st-help p { margin: 4px 0; line-height: 1.5; }
+.st-help-ref { color: var(--muted); font-size: 9.5px; }
+.ac-text-st { margin: 8px 0 0; color: var(--ink); }

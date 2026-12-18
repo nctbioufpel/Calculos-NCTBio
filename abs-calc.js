@@ -57,6 +57,27 @@
     const bt = Math.exp(lgamma(a + b) - lgamma(a) - lgamma(b) + a * Math.log(x) + b * Math.log(1 - x));
     return x < (a + 1) / (a + b + 2) ? (bt * betacf(a, b, x)) / a : 1 - (bt * betacf(b, a, 1 - x)) / b;
   }
+  // F crítico (quantil 1 − α) por bisseção
+  function fCrit(d1, d2, alpha) {
+    let lo = 0, hi = 1;
+    while (pF(hi, d1, d2) > alpha && hi < 1e6) hi *= 2;
+    for (let k = 0; k < 100; k++) { const m = (lo + hi) / 2; if (pF(m, d1, d2) > alpha) lo = m; else hi = m; }
+    return (lo + hi) / 2;
+  }
+  // poder da ANOVA: P(F' > F crítico), F' com distribuição F não central (λ = f² · N, como no G*Power)
+  function anovaPower(f2, N, d1, d2, alpha) {
+    const lam = f2 * N, Fc = fCrit(d1, d2, alpha);
+    const y = (d1 * Fc) / (d1 * Fc + d2), h = lam / 2;
+    // CDF = Σ Poisson(j; λ/2) · I_y(d1/2 + j, d2/2)
+    let cdf = 0;
+    const jmax = Math.ceil(h + 12 * Math.sqrt(h + 1) + 30);
+    for (let j = 0; j <= jmax; j++) {
+      const lw = -h + (j ? j * Math.log(h) : 0) - lgamma(j + 1);
+      if (h === 0 && j > 0) break;
+      cdf += Math.exp(lw) * ibeta(y, d1 / 2 + j, d2 / 2);
+    }
+    return Math.min(1, Math.max(0, 1 - cdf));
+  }
   const pF = (F, d1, d2) => (F <= 0 ? 1 : 1 - ibeta((d1 * F) / (d1 * F + d2), d1 / 2, d2 / 2)); // p (cauda superior)
 
   // distribuição da amplitude studentizada (porte do algoritmo ptukey do R — Copenhaver & Holland 1988)
@@ -253,7 +274,9 @@
         }
         const L = letters(k, sig);
         ord.forEach((g, i) => (g.auto = L[i]));
-        stats = { F, p, d1, d2, pairs };
+        const eta2 = ssb / (ssb + ssw), f2 = eta2 / (1 - eta2);
+        const power = anovaPower(f2, N, d1, d2, 0.05);
+        stats = { F, p, d1, d2, pairs, eta2, f: Math.sqrt(f2), power };
       }
     }
     G.forEach((g) => (g.letter = a.letters[g.key] !== undefined ? a.letters[g.key] : g.auto || ""));
@@ -369,8 +392,22 @@
     const lines = G.map((g) => `${g.label}: ${nf(g.pct, 1)} % ± ${nf(g.sdp, 1)} %${g.letter ? ` (${g.letter})` : ""}${ns.length > 1 ? ` · n = ${g.n}` : ""}`);
     const cap = `Viabilidade celular em relação ao controle (média ± DP${ns.length === 1 ? `, n = ${ns[0]} poços por grupo` : ""})${res.stats && G.some((g) => g.letter) ? ". Letras iguais indicam ausência de diferença estatística (ANOVA de uma via + Tukey, p < 0,05)" : ""}.`;
     return `<div class="ac-text">
-      <p class="ac-text-cap">${esc(cap)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul></div>`;
+      <p class="ac-text-cap">${esc(cap)}</p><ul>${lines.map((l) => `<li>${esc(l)}</li>`).join("")}</ul>
+      ${res.stats ? `<p class="ac-text-cap ac-text-st">${esc(anovaTxt(res.stats))}.</p>` : ""}</div>`;
   }
+  // efeito e poder: "η² = 0,83; f de Cohen = 2,21; poder = 1,00"
+  const pTxt = (p) => (p < 0.001 ? "p < 0,001" : "p = " + nf(p, 3));
+  const powTxt = (x) => (x > 0.999 ? "> 0,99" : "= " + nf(x, 2));
+  const effTxt = (st) => `η² = ${nf(st.eta2, 2)}; f de Cohen = ${nf(st.f, 2)}; poder (1 − β) ${powTxt(st.power)}`;
+  const anovaTxt = (st) => `ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}; ${pTxt(st.p)}; ${effTxt(st)}`;
+  const effLevel = (st) => (st.eta2 >= 0.14 ? "grande" : st.eta2 >= 0.06 ? "médio" : st.eta2 >= 0.01 ? "pequeno" : "muito pequeno");
+  const helpHtml = (st) => `<details class="st-help"><summary>Como interpretar η², f de Cohen e poder</summary>
+    <table class="st-help-t"><thead><tr><th>Índice</th><th>O que mede</th><th>Referência (Cohen, 1988)</th></tr></thead><tbody>
+    <tr><td>η² (eta ao quadrado)</td><td>parte da variação das leituras explicada pelos grupos (0 a 1)</td><td>~0,01 pequeno · ~0,06 médio · ≥ 0,14 grande</td></tr>
+    <tr><td>f de Cohen</td><td>o mesmo efeito, na escala usada para poder e tamanho de amostra (G*Power)</td><td>~0,10 pequeno · ~0,25 médio · ≥ 0,40 grande</td></tr>
+    <tr><td>Poder (1 − β)</td><td>chance de o teste detectar a diferença, com α = 0,05</td><td>≥ 0,80 adequado · 0,50–0,80 limitado · &lt; 0,50 baixo</td></tr></tbody></table>
+    <p>Nesta análise o efeito é <b>${effLevel(st)}</b>${st.p >= 0.05 ? (st.power < 0.8 ? ". Como o resultado não foi significativo e o poder ficou abaixo de 0,80, não dá para concluir que os grupos são iguais: o experimento pode não ter tido sensibilidade (poucas réplicas ou CV alto)." : ". O resultado não foi significativo com poder adequado, o que reforça a ausência de diferença relevante.") : ". Com p &lt; 0,05 o poder observado tende a sair alto, pois é calculado a partir do mesmo resultado; para o artigo, o tamanho do efeito (η² ou f) é a informação mais útil."}</p>
+    <p class="st-help-ref">Poder calculado pela distribuição F não central (λ = f² · N), como no G*Power. η² de uma ANOVA de uma via (igual ao η² parcial).</p></details>`;
   const pairsHtml = (st) => st.pairs.map(([x, y, p]) => `<span${p < 0.05 ? ' class="sg"' : ""}>${esc(x)} × ${esc(y)}: p ${p < 0.001 ? "< 0,001" : "= " + nf(p, 3)}${p < 0.05 ? " *" : ""}</span>`).join("");
   function resHtml(a, res) {
     if (!res) return "";
@@ -402,11 +439,12 @@
       <div class="ac-tw"><table class="ac-t">
         <thead><tr><th>Grupo (nome no gráfico)</th><th>n</th><th>Abs. média<small>− blank</small></th><th>DP</th><th>Viabilidade %</th><th>DP %</th><th title="Coeficiente de variação = DP ÷ média do grupo">CV %</th><th>Letra</th><th></th></tr></thead>
         <tbody>${rows}</tbody></table></div>
-      <div class="ac-stat">${st ? `ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, <b>p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)}</b>${st.p < 0.05 ? " — há diferença entre os grupos." : " — sem diferença significativa entre os grupos."}
+      <div class="ac-stat">${st ? `ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, <b>${pTxt(st.p)}</b>${st.p < 0.05 ? " — há diferença entre os grupos." : " — sem diferença significativa entre os grupos."}
+        <br>Tamanho do efeito: <b>η² = ${nf(st.eta2, 2)}</b> (${effLevel(st)}) · <b>f de Cohen = ${nf(st.f, 2)}</b> · <b>poder (1 − β) ${powTxt(st.power)}</b><br>
         Letras pelo teste de Tukey (p &lt; 0,05): grupos com a mesma letra não diferem entre si.
         <button type="button" class="link-btn" data-relet>recalcular letras</button>
         <button type="button" class="link-btn" data-pairs>ver comparações</button>
-        <div class="ac-pairs" hidden>${pairsHtml(st)}</div>`
+        <div class="ac-pairs" hidden>${pairsHtml(st)}</div>${helpHtml(st)}`
         : "Estatística: são necessários pelo menos 2 grupos com 2 ou mais poços."}</div>
       ${textBlock(res)}`;
   }
@@ -557,7 +595,7 @@
     if (res.blankItems && res.blankItems.length) L.push([q("Blank (leitura)"), res.blankN, n3(res.blankAuto), n3(res.blankSd), "", "", res.blankCv === null ? "" : n1(res.blankCv * 100), "", q(res.blankItems.filter((x) => !x.ex).map((x) => x.v.toFixed(3).replace(".", ",")).join(" ; ")), q(res.blankItems.filter((x) => x.ex).map((x) => S().rec.map.wells[x.i].id).join(", "))]);
     tableOrder(res.G).forEach((g) => L.push([q(g.label), g.n, n3(g.mean), n3(g.sd), n1(g.pct), n1(g.sdp), g.cv === null || !isFinite(g.cv) ? "" : n1(g.cv * 100), q(g.letter), q(g.v.map((x) => x.toFixed(3).replace(".", ",")).join(" ; ")), q(g.items.filter((x) => x.ex).map((x) => S().rec.map.wells[x.i].id).join(", "))]));
     if (res.stats) {
-      L.push([], [q("ANOVA de uma via"), q(`F(${res.stats.d1}, ${res.stats.d2})`), n3(res.stats.F), q("p"), res.stats.p.toFixed(4).replace(".", ",")], [q("Tukey"), q("Grupo 1"), q("Grupo 2"), q("p")]);
+      L.push([], [q("ANOVA de uma via"), q(`F(${res.stats.d1}, ${res.stats.d2})`), n3(res.stats.F), q("p"), res.stats.p.toFixed(4).replace(".", ",")], [q("Eta ao quadrado (η²)"), res.stats.eta2.toFixed(3).replace(".", ",")], [q("f de Cohen"), res.stats.f.toFixed(3).replace(".", ",")], [q("Poder (1 − β), α = 0,05"), res.stats.power.toFixed(3).replace(".", ",")], [q("Tukey"), q("Grupo 1"), q("Grupo 2"), q("p")]);
       res.stats.pairs.forEach(([x, y, p]) => L.push(["", q(x), q(y), p.toFixed(4).replace(".", ",")]));
     }
     const blob = new Blob(["﻿" + L.map((r) => r.join(";")).join("\r\n")], { type: "text/csv;charset=utf-8" });
@@ -576,7 +614,7 @@
         details.push([`Viabilidade · ${a.name}`, null], ["Blank subtraído", nf(res.blank, 3)]);
         res.G.forEach((g) => { if (g.pct !== null) { details.push([g.label, `${nf(g.pct, 1)} % ± ${nf(g.sdp, 1)}${g.letter ? "  (" + g.letter + ")" : ""}  · n = ${g.n}${g.cv !== null && isFinite(g.cv) ? " · CV " + nf(g.cv * 100, 1) + " %" : ""}${g.warn ? "  ⚠ acima do limite de " + nf(res.cvmax, 0) + " %" : ""}`]); } });
         if ((a.excl || []).length) details.push(["Poços excluídos", a.excl.map((i) => S().rec.map.wells[i].id).join(", ")]);
-        if (res.stats) details.push(["ANOVA", `F(${res.stats.d1}, ${res.stats.d2}) = ${nf(res.stats.F, 2)} · p ${res.stats.p < 0.001 ? "< 0,001" : "= " + nf(res.stats.p, 3)}`]);
+        if (res.stats) details.push(["ANOVA", `F(${res.stats.d1}, ${res.stats.d2}) = ${nf(res.stats.F, 2)} · ${pTxt(res.stats.p)} · η² = ${nf(res.stats.eta2, 2)} · f = ${nf(res.stats.f, 2)} · poder ${powTxt(res.stats.power)}`]);
         viab.push(a);
       });
       return { an: an.map((a) => ({ ...a })), details, summary: an.length ? [["Análises de viabilidade", String(an.length)]] : [] };
@@ -600,12 +638,13 @@
           <div class="ac-tw"><table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Abs. média<small>− blank</small></th><th>DP</th><th>Viabilidade %</th><th>DP %</th><th>CV %</th><th>Letra</th></tr></thead><tbody>
           ${tableOrder(res.G).map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? `<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>` : ""}${esc(g.label)}</td><td>${g.n}</td><td>${nf(g.mean, 3)}</td><td>${nf(g.sd, 3)}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
           </tbody></table></div>
-          <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)}${st.p < 0.05 ? " — há diferença entre os grupos" : " — sem diferença significativa entre os grupos"} · letras pelo teste de Tukey (p &lt; 0,05)` : ""}</p>
+          <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, ${pTxt(st.p)}${st.p < 0.05 ? " — há diferença entre os grupos" : " — sem diferença significativa entre os grupos"} · letras pelo teste de Tukey (p &lt; 0,05)<br>Tamanho do efeito: η² = ${nf(st.eta2, 2)} (${effLevel(st)}) · f de Cohen = ${nf(st.f, 2)} · poder (1 − β) ${powTxt(st.power)}` : ""}</p>
+          ${st ? helpHtml(st) : ""}
           ${textBlock(res)}
           ${st ? `<details class="hres-pairs"><summary>Comparações entre os grupos (Tukey)</summary><p class="hres-note">Cada par de grupos e o valor de p. Em negrito e com * os pares com diferença significativa (p &lt; 0,05).</p><div class="ac-pairs">${pairsHtml(st)}</div></details>` : ""}
           </div>`;
       }).join("") + `</div>`;
     },
-    _test: { ptukey, pF, letters, compute: (a) => compute(a), state: () => an },
+    _test: { ptukey, pF, anovaPower, fCrit, letters, compute: (a) => compute(a), state: () => an },
   };
 })();
