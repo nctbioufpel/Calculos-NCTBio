@@ -177,10 +177,10 @@
     const ex = new Set(a.excl || []);
     const sel = a.sel.filter((i) => wells[i] && wells[i].t !== "pbs").sort((x, y) => (x % C) - (y % C) || x - y);
     const groups = new Map();
-    const blanksSel = [];
+    const blanksSel = [], blankItemsSel = [];
     sel.forEach((i) => {
       const w = wells[i], v = vals[i];
-      if (w.t === "blank") { if (v !== null && !ex.has(i)) blanksSel.push(v); return; }
+      if (w.t === "blank") { if (v !== null) { blankItemsSel.push({ i, v, ex: ex.has(i) }); if (!ex.has(i)) blanksSel.push(v); } return; }
       if (w.t !== "cell" && w.t !== "ctl") return;
       const cc = w.t === "ctl";
       const key = cc ? "CC" + (multiD ? "|" + w.g : "") : "S:" + (w.s || "col" + w.c) + (multiD ? "|" + w.g : "");
@@ -188,9 +188,15 @@
       if (!groups.has(key)) groups.set(key, { key, def: label, cc, g: w.g || "", raw: [], items: [] });
       if (v !== null) { groups.get(key).items.push({ i, v, ex: ex.has(i) }); if (!ex.has(i)) groups.get(key).raw.push(v); }
     });
-    let blankWells = blanksSel, blankFrom = "sel";
-    if (!blankWells.length) { blankWells = wells.map((w, i) => (w.t === "blank" && !ex.has(i) ? vals[i] : null)).filter((v) => v !== null); blankFrom = blankWells.length ? "all" : "none"; }
+    let blankWells = blanksSel, blankFrom = "sel", blankItems = blankItemsSel;
+    if (!blankItemsSel.length) {
+      blankItems = wells.map((w, i) => (w.t === "blank" && vals[i] !== null ? { i, v: vals[i], ex: ex.has(i) } : null)).filter(Boolean);
+      blankWells = blankItems.filter((x) => !x.ex).map((x) => x.v);
+      blankFrom = blankItems.length ? "all" : "none";
+    }
     const blankAuto = blankWells.length ? blankWells.reduce((s, v) => s + v, 0) / blankWells.length : 0;
+    const blankSd = blankWells.length > 1 ? Math.sqrt(blankWells.reduce((s, v) => s + (v - blankAuto) ** 2, 0) / (blankWells.length - 1)) : null;
+    const blankCv = blankSd !== null && blankAuto > 0 ? blankSd / blankAuto : null;
     const blankMan = num(a.blank);
     const blank = blankMan !== null ? blankMan : blankAuto;
     const cvmax = num(a.cvmax) !== null ? num(a.cvmax) : 50;
@@ -244,7 +250,7 @@
       }
     }
     G.forEach((g) => (g.letter = a.letters[g.key] !== undefined ? a.letters[g.key] : g.auto || ""));
-    return { cvmax, warnN: G.filter((g) => g.warn).length, exN: ex.size, G, blank, blankAuto, blankN: blankWells.length, blankFrom, blankMan, stats, hasCC: ccs.length > 0, multiD };
+    return { cvmax, warnN: G.filter((g) => g.warn).length, exN: ex.size, G, blank, blankAuto, blankN: blankWells.length, blankItems, blankSd, blankCv, blankFrom, blankMan, stats, hasCC: ccs.length > 0, multiD };
   }
 
   /* ================= gráfico ================= */
@@ -325,6 +331,22 @@
     }
     return h + "</div>";
   }
+  // linha do blank na tabela (mesmo formato das amostras, com fundo próprio; não entra no gráfico nem na estatística)
+  function blankRow(a, res, editable) {
+    if (!res.blankItems || !res.blankItems.length) return "";
+    const { rec } = editable ? S() : { rec: null };
+    const wid = (i) => (rec ? rec.map.wells[i].id : "");
+    const n = res.blankN, tot = res.blankItems.length;
+    const note = res.blankMan !== null ? ' <small class="bl-note">(não usado: valor digitado ao lado)</small>' : res.blankFrom === "all" ? ' <small class="bl-note">(da placa toda)</small>' : "";
+    if (!editable) return `<tr class="bl"><td>Blank${note}</td><td>${n}${tot > n ? `<small class="ac-exn">/${tot}</small>` : ""}</td><td>${nf(res.blankAuto, 3)}<small class="bl-raw"> (leitura)</small></td><td>${nf(res.blankSd, 3)}</td><td>—</td><td>—</td><td>${res.blankCv === null ? "—" : nf(res.blankCv * 100, 1)}</td><td></td></tr>`;
+    const open = openRows.has(a.id + "__blank");
+    const chips = res.blankItems.map((x) => `<button type="button" class="ac-chip${x.ex ? " ex" : ""}" data-ex="${x.i}" title="${x.ex ? "Incluir de volta" : "Excluir este poço"}">${wid(x.i)} <b>${nf(x.v, 3)}</b></button>`).join("");
+    return `<tr class="bl">
+        <td><span class="bl-name">Blank</span>${note}</td>
+        <td>${n}${tot > n ? `<small class="ac-exn">/${tot}</small>` : ""}</td><td>${nf(res.blankAuto, 3)}<small class="bl-raw"> (leitura)</small></td><td>${nf(res.blankSd, 3)}</td><td>—</td><td>—</td><td>${res.blankCv === null ? "—" : nf(res.blankCv * 100, 1)}</td>
+        <td></td><td><button type="button" class="link-btn" data-rowopen="__blank">${open ? "fechar" : "poços"}</button></td></tr>
+        ${open ? `<tr class="ac-wrow bl"><td colspan="9"><span class="ac-wmsg ok">Poços de blank: clique num poço para excluí-lo da média do blank (clique de novo para incluir):</span><div class="ac-chips">${chips}</div></td></tr>` : ""}`;
+  }
   // linhas prontas para o texto do artigo: "Grupo: 140,7 % ± 29,2 % (A)"
   function textBlock(res) {
     const G = res.G.filter((g) => g.pct !== null);
@@ -352,7 +374,7 @@
         ${open ? `<tr class="ac-wrow${g.warn ? " warn" : ""}"><td colspan="9">
           ${g.warn ? `<span class="ac-wmsg">⚠ CV de ${nf(g.cv * 100, 1)} %, acima do limite de ${nf(res.cvmax, 0)} %. Confira e exclua os poços discrepantes${g.sus !== null ? " — o mais afastado está destacado" : ""}:</span>` : '<span class="ac-wmsg ok">Clique num poço para excluí-lo do cálculo (clique de novo para incluir):</span>'}
           <div class="ac-chips">${chips}</div></td></tr>` : ""}`;
-    }).join("");
+    }).join("") + blankRow(a, res, true);
     const st = res.stats;
     return `
       <div class="ac-blank"><span>${b}</span>
@@ -517,6 +539,7 @@
     const q = (t) => `"${String(t).replace(/"/g, '""')}"`;
     const L = [[q(a.name)], [q("Blank usado"), n3(res.blank)], [q("Limite de CV para alerta (%)"), n1(res.cvmax)], [], ["Grupo", "n", "Abs. média (− blank)", "DP", "Viabilidade %", "DP %", "CV %", "Letra", "Valores (− blank)", "Poços excluídos"].map(q)];
     res.G.forEach((g) => L.push([q(g.label), g.n, n3(g.mean), n3(g.sd), n1(g.pct), n1(g.sdp), g.cv === null || !isFinite(g.cv) ? "" : n1(g.cv * 100), q(g.letter), q(g.v.map((x) => x.toFixed(3).replace(".", ",")).join(" ; ")), q(g.items.filter((x) => x.ex).map((x) => S().rec.map.wells[x.i].id).join(", "))]));
+    if (res.blankItems && res.blankItems.length) L.push([q("Blank (leitura)"), res.blankN, n3(res.blankAuto), n3(res.blankSd), "", "", res.blankCv === null ? "" : n1(res.blankCv * 100), "", q(res.blankItems.filter((x) => !x.ex).map((x) => x.v.toFixed(3).replace(".", ",")).join(" ; ")), q(res.blankItems.filter((x) => x.ex).map((x) => S().rec.map.wells[x.i].id).join(", "))]);
     if (res.stats) {
       L.push([], [q("ANOVA de uma via"), q(`F(${res.stats.d1}, ${res.stats.d2})`), n3(res.stats.F), q("p"), res.stats.p.toFixed(4).replace(".", ",")], [q("Tukey"), q("Grupo 1"), q("Grupo 2"), q("p")]);
       res.stats.pairs.forEach(([x, y, p]) => L.push(["", q(x), q(y), p.toFixed(4).replace(".", ",")]));
@@ -558,7 +581,7 @@
           <div class="hmap-title mono">${esc(a.name.toUpperCase())}</div>
           <div class="hres-img"><img src="${img}" alt="Gráfico de viabilidade — ${esc(a.name)}" draggable="false" oncontextmenu="return false" /></div>
           <div class="ac-tw"><table class="ac-t hres-t"><thead><tr><th>Grupo</th><th>n</th><th>Abs. média<small>− blank</small></th><th>DP</th><th>Viabilidade %</th><th>DP %</th><th>CV %</th><th>Letra</th></tr></thead><tbody>
-          ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? `<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>` : ""}${esc(g.label)}</td><td>${g.n}</td><td>${nf(g.mean, 3)}</td><td>${nf(g.sd, 3)}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}
+          ${res.G.map((g) => `<tr class="${g.cc ? "cc" : ""}${g.warn ? " warn" : ""}"><td>${g.warn ? `<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>` : ""}${esc(g.label)}</td><td>${g.n}</td><td>${nf(g.mean, 3)}</td><td>${nf(g.sd, 3)}</td><td><b>${nf(g.pct, 1)}</b></td><td>${nf(g.sdp, 1)}</td><td class="${g.warn ? "cvw" : ""}">${g.cv === null || !isFinite(g.cv) ? "—" : nf(g.cv * 100, 1)}</td><td><b>${esc(g.letter)}</b></td></tr>`).join("")}${blankRow(a, res, false)}
           </tbody></table></div>
           <p class="hres-note">Blank subtraído: ${nf(res.blank, 3)}${ex.length ? ` · poços excluídos: ${esc(ex.join(", "))}` : ""}${st ? `<br>ANOVA de uma via: F(${st.d1}, ${st.d2}) = ${nf(st.F, 2)}, p ${st.p < 0.001 ? "< 0,001" : "= " + nf(st.p, 3)}${st.p < 0.05 ? " — há diferença entre os grupos" : " — sem diferença significativa entre os grupos"} · letras pelo teste de Tukey (p &lt; 0,05)` : ""}</p>
           ${textBlock(res)}
