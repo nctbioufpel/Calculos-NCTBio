@@ -18,6 +18,10 @@
   const fmtDate = (iso) => (iso ? iso.split("-").reverse().join("/") : "");
   const L = () => window.StatLib;
 
+  const DEF = () => ({
+    test: "anova", mode: "f", f: "0,25", d: "0,5", eta: "0,06", k: "4", means: ["", "", "", ""], sd: "", m1: "", m2: "",
+    alpha: "0,05", power: "0,80", loss: "0", pilot: "", g1: "0", g2: "1",
+  });
   const st = {
     test: "anova", mode: "f", f: "0,25", d: "0,5", eta: "0,06", k: "4", means: ["", "", "", ""], sd: "", m1: "", m2: "",
     alpha: "0,05", power: "0,80", loss: "0", pilot: "", g1: "0", g2: "1",
@@ -100,10 +104,10 @@
     if (st.mode === "pilot") {
       const ps = pilots();
       if (!ps.length) return `<p class="samp-note">Nenhuma leitura de absorbância com análise salva no histórico ainda.</p>`;
-      if (!ps.some((p) => p.key === st.pilot)) st.pilot = ps[0].key;
+      if (!ps.some((p) => p.key === st.pilot)) st.pilot = "";
       const p = ps.find((x) => x.key === st.pilot);
-      return `<label class="lf-field samp-wide"><span>Leitura salva usada como estudo piloto</span><select data-sk="pilot">${ps.map((x) => `<option value="${esc(x.key)}"${x.key === st.pilot ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
-        ${t ? `<div class="samp-row"><label class="lf-field"><span>Grupo 1</span><select data-sk="g1">${p.groups.map((g, i) => `<option value="${i}"${String(i) === st.g1 ? " selected" : ""}>${esc(g.label)}</option>`).join("")}</select></label>
+      return `<label class="lf-field samp-wide"><span>Leitura salva usada como estudo piloto</span><select data-sk="pilot"><option value="">Selecione uma leitura…</option>${ps.map((x) => `<option value="${esc(x.key)}"${x.key === st.pilot ? " selected" : ""}>${esc(x.label)}</option>`).join("")}</select></label>
+        ${t && p ? `<div class="samp-row"><label class="lf-field"><span>Grupo 1</span><select data-sk="g1">${p.groups.map((g, i) => `<option value="${i}"${String(i) === st.g1 ? " selected" : ""}>${esc(g.label)}</option>`).join("")}</select></label>
           <label class="lf-field"><span>Grupo 2</span><select data-sk="g2">${p.groups.map((g, i) => `<option value="${i}"${String(i) === st.g2 ? " selected" : ""}>${esc(g.label)}</option>`).join("")}</select></label></div>` : ""}
         <p class="samp-note">O efeito é calculado a partir das absorbâncias (sem o blank) e da variação entre os poços dessa leitura. Um piloto pequeno pode superestimar o efeito; se possível, prefira um valor um pouco menor (mais conservador).</p>`;
     }
@@ -144,7 +148,10 @@
         </div>
         <p class="samp-note">${t ? "Teste bicaudal." : "ANOVA de uma via, efeitos fixos, grupos do mesmo tamanho."} Perdas: acrescenta réplicas para compensar poços ou experimentos que precisem ser excluídos.</p>
       </div></div>
-      <div class="samp-res" id="sampRes"></div>`;
+      <div class="samp-res" id="sampRes"></div>
+      <div class="actions"><button type="button" class="btn-clear" data-clear="samp">
+        <svg viewBox="0 0 24 24" fill="none"><path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        Limpar campos</button></div>`;
     results();
   }
   function results() {
@@ -176,6 +183,7 @@
           <div><span>Total (N)</span><b>${loss ? NAdj : N}</b><small>${e.k} grupos</small></div>
           <div><span>Poder atingido</span><b>${nf(pw, 3)}</b><small>alvo ${st.power}</small></div>
         </div>
+        <div class="samp-src">Efeito usado: <b>${effName}</b> — ${e.src ? esc(e.src) : "valor informado"} <span class="samp-src-tab">(aba “${{ f: t ? "Valor de d" : "Valor de f", means: "Médias esperadas + DP", eta: "η²", pilot: "Leitura anterior (piloto)" }[st.mode]}”)</span></div>
         <div class="samp-par">${effName} · α = ${st.alpha} · ${t ? `t crítico = ${nf(Math.sqrt(Fc), 3)} · δ = ${nf(Math.sqrt(lam), 3)} · gl = ${d2}` : `F crítico = ${nf(Fc, 3)} · λ = ${nf(lam, 2)} · gl = ${d1}, ${d2}`}</div>
         <div class="samp-curve"><canvas width="760" height="300"></canvas></div>
         <div class="ac-tw"><table class="ac-t samp-t"><thead><tr><th>Réplicas por grupo</th>${tbl.map((x) => `<th class="${x === n ? "hl" : ""}">${x}</th>`).join("")}</tr></thead>
@@ -209,6 +217,7 @@
 
   /* ---------- eventos ---------- */
   wrap.addEventListener("click", (e) => {
+    if (e.target.closest('[data-clear="samp"]')) { Object.assign(st, DEF()); render(); window.scrollTo({ top: 0, behavior: "smooth" }); return; }
     const b = e.target.closest("[data-sv]");
     if (b) { st[b.dataset.sv] = b.dataset.val; render(); return; }
     const p = e.target.closest("[data-pre-eff]");

@@ -1440,3 +1440,5 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .samp-ref { font-size: 9.5px !important; color: var(--muted) !important; }
 .samp-warn { font-size: 10.5px; line-height: 1.5; background: #fff8e3; border: 1px solid #ecc96a; border-radius: 8px; padding: 8px 12px; color: #5c4300; }
 @media (max-width: 640px) { .samp-big { grid-template-columns: 1fr; } .samp-wide select { min-width: 0; width: 100%; } }
+.samp-src { font-size: 11px; color: var(--ink); background: #eef3ec; border-radius: 6px; padding: 7px 10px; line-height: 1.5; }
+.samp-src-tab { color: var(--muted); font-size: 10px; }

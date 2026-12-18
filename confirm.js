@@ -54,6 +54,7 @@
     viab: "As contagens de viabilidade e o volume desta tela serão apagados.",
     plate: "Os campos do plaqueamento, o volume da solução-mãe, a configuração da placa e a divisão das sobras serão apagados.",
     sub: "A contagem, as garrafas e os criotubos desta tela serão apagados.",
+    samp: "Todos os campos da calculadora voltam ao padrão (efeito, médias, leitura piloto e critérios).",
   };
   // intercepta só cliques reais do usuário (cliques feitos pelo próprio site passam direto)
   let pass = null;
