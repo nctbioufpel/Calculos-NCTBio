@@ -1396,3 +1396,6 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 .bl-name { display: inline-block; padding: 4px 5px; font-size: 11px; color: var(--ink); font-family: var(--mono); }
 .ac-t tr.bl.warn td { background: #fff6dc; }
 .bl-note, .bl-raw { font-size: 9px; color: var(--muted); font-family: inherit; }
+.ac-bt { min-width: 0; width: auto; margin-bottom: 10px; }
+.ac-bt th, .ac-bt td { padding-right: 22px; }
+.ac-bt tr.ac-wrow td { padding-right: 10px; }
