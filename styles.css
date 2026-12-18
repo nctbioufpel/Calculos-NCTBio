@@ -1393,6 +1393,6 @@ input.ag-in:focus { outline: 2px solid var(--ink-soft); outline-offset: -1px; }
 /* linha do blank na tabela de viabilidade */
 .ac-t tr.bl td { background: #eef2f7; }
 .ac-t tr.ac-wrow.bl td { background: #f5f7fb; }
-.bl-name { display: inline-block; padding: 2px 9px; margin: 2px 0; font-size: 10.5px; color: #7a4a1c; font-weight: 600; background: #fff; border: 2px solid #c58a1e; box-shadow: inset 0 0 0 2px #f3d9a4; border-radius: 12px; }
-.hres-t tr.bl td:first-child::before { content: "B"; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: 6px; border-radius: 50%; font-size: 8px; font-weight: 700; color: #7a4a1c; background: #fff; border: 2px solid #c58a1e; vertical-align: middle; }
+.bl-name { display: inline-block; padding: 4px 5px; font-size: 11px; color: var(--ink); font-family: var(--mono); }
+.ac-t tr.bl.warn td { background: #fff6dc; }
 .bl-note, .bl-raw { font-size: 9px; color: var(--muted); font-family: inherit; }

@@ -197,6 +197,13 @@
     const blankAuto = blankWells.length ? blankWells.reduce((s, v) => s + v, 0) / blankWells.length : 0;
     const blankSd = blankWells.length > 1 ? Math.sqrt(blankWells.reduce((s, v) => s + (v - blankAuto) ** 2, 0) / (blankWells.length - 1)) : null;
     const blankCv = blankSd !== null && blankAuto > 0 ? blankSd / blankAuto : null;
+    const cvmaxB = num(a.cvmax) !== null ? num(a.cvmax) : 50;
+    const blankWarn = num(a.blank) === null && blankCv !== null && blankCv * 100 > cvmaxB;
+    let blankSus = null;
+    if (blankWarn && blankWells.length >= 3) {
+      const live = blankItems.filter((x) => !x.ex), med = live.map((x) => x.v).sort((p, q) => p - q)[live.length >> 1];
+      blankSus = live.reduce((b, x) => (Math.abs(x.v - med) > Math.abs(b.v - med) ? x : b)).i;
+    }
     const blankMan = num(a.blank);
     const blank = blankMan !== null ? blankMan : blankAuto;
     const cvmax = num(a.cvmax) !== null ? num(a.cvmax) : 50;
@@ -250,7 +257,7 @@
       }
     }
     G.forEach((g) => (g.letter = a.letters[g.key] !== undefined ? a.letters[g.key] : g.auto || ""));
-    return { cvmax, warnN: G.filter((g) => g.warn).length, exN: ex.size, G, blank, blankAuto, blankN: blankWells.length, blankItems, blankSd, blankCv, blankFrom, blankMan, stats, hasCC: ccs.length > 0, multiD };
+    return { cvmax, warnN: G.filter((g) => g.warn).length + (blankWarn ? 1 : 0), exN: ex.size, G, blank, blankAuto, blankN: blankWells.length, blankItems, blankSd, blankCv, blankWarn, blankSus, blankFrom, blankMan, stats, hasCC: ccs.length > 0, multiD };
   }
 
   /* ================= gráfico ================= */
@@ -338,14 +345,16 @@
     const wid = (i) => (rec ? rec.map.wells[i].id : "");
     const n = res.blankN, tot = res.blankItems.length;
     const note = res.blankMan !== null ? ' <small class="bl-note">(não usado: valor digitado ao lado)</small>' : res.blankFrom === "all" ? ' <small class="bl-note">(da placa toda)</small>' : "";
-    if (!editable) return `<tr class="bl"><td>Blank${note}</td><td>${n}${tot > n ? `<small class="ac-exn">/${tot}</small>` : ""}</td><td>${nf(res.blankAuto, 3)}<small class="bl-raw"> (leitura)</small></td><td>${nf(res.blankSd, 3)}</td><td>—</td><td>—</td><td>${res.blankCv === null ? "—" : nf(res.blankCv * 100, 1)}</td><td></td></tr>`;
-    const open = openRows.has(a.id + "__blank");
-    const chips = res.blankItems.map((x) => `<button type="button" class="ac-chip${x.ex ? " ex" : ""}" data-ex="${x.i}" title="${x.ex ? "Incluir de volta" : "Excluir este poço"}">${wid(x.i)} <b>${nf(x.v, 3)}</b></button>`).join("");
-    return `<tr class="bl">
-        <td><span class="bl-name">Blank</span>${note}</td>
-        <td>${n}${tot > n ? `<small class="ac-exn">/${tot}</small>` : ""}</td><td>${nf(res.blankAuto, 3)}<small class="bl-raw"> (leitura)</small></td><td>${nf(res.blankSd, 3)}</td><td>—</td><td>—</td><td>${res.blankCv === null ? "—" : nf(res.blankCv * 100, 1)}</td>
+    const w = res.blankWarn, cvTxt = res.blankCv === null ? "—" : nf(res.blankCv * 100, 1);
+    const alert = w ? `<span class="ac-alert" title="CV acima do limite de ${nf(res.cvmax, 0)} %">⚠</span>` : "";
+    if (!editable) return `<tr class="bl${w ? " warn" : ""}"><td>${alert}Blank${note}</td><td>${n}${tot > n ? `<small class="ac-exn">/${tot}</small>` : ""}</td><td>${nf(res.blankAuto, 3)}<small class="bl-raw"> (leitura)</small></td><td>${nf(res.blankSd, 3)}</td><td>—</td><td>—</td><td class="${w ? "cvw" : ""}">${cvTxt}</td><td></td></tr>`;
+    const open = w || openRows.has(a.id + "__blank");
+    const chips = res.blankItems.map((x) => `<button type="button" class="ac-chip${x.ex ? " ex" : ""}${x.i === res.blankSus ? " sus" : ""}" data-ex="${x.i}" title="${x.ex ? "Incluir de volta" : "Excluir este poço"}">${wid(x.i)} <b>${nf(x.v, 3)}</b></button>`).join("");
+    return `<tr class="bl${w ? " warn" : ""}">
+        <td>${alert}<span class="bl-name">Blank</span>${note}</td>
+        <td>${n}${tot > n ? `<small class="ac-exn">/${tot}</small>` : ""}</td><td>${nf(res.blankAuto, 3)}<small class="bl-raw"> (leitura)</small></td><td>${nf(res.blankSd, 3)}</td><td>—</td><td>—</td><td class="${w ? "cvw" : ""}">${cvTxt}</td>
         <td></td><td><button type="button" class="link-btn" data-rowopen="__blank">${open ? "fechar" : "poços"}</button></td></tr>
-        ${open ? `<tr class="ac-wrow bl"><td colspan="9"><span class="ac-wmsg ok">Poços de blank: clique num poço para excluí-lo da média do blank (clique de novo para incluir):</span><div class="ac-chips">${chips}</div></td></tr>` : ""}`;
+        ${open ? `<tr class="ac-wrow bl${w ? " warn" : ""}"><td colspan="9">${w ? `<span class="ac-wmsg">⚠ CV do blank de ${cvTxt} %, acima do limite de ${nf(res.cvmax, 0)} %. Confira e exclua os poços discrepantes${res.blankSus !== null ? " — o mais afastado está destacado" : ""}:</span>` : '<span class="ac-wmsg ok">Poços de blank: clique num poço para excluí-lo da média do blank (clique de novo para incluir):</span>'}<div class="ac-chips">${chips}</div></td></tr>` : ""}`;
   }
   // linhas prontas para o texto do artigo: "Grupo: 140,7 % ± 29,2 % (A)"
   function textBlock(res) {
@@ -372,7 +381,7 @@
         <td><input class="ac-let" data-let="${esc(g.key)}" value="${esc(g.letter)}" maxlength="6" /></td>
         <td><button type="button" class="link-btn" data-rowopen="${esc(g.key)}">${open ? "fechar" : "poços"}</button></td></tr>
         ${open ? `<tr class="ac-wrow${g.warn ? " warn" : ""}"><td colspan="9">
-          ${g.warn ? `<span class="ac-wmsg">⚠ CV de ${nf(g.cv * 100, 1)} %, acima do limite de ${nf(res.cvmax, 0)} %. Confira e exclua os poços discrepantes${g.sus !== null ? " — o mais afastado está destacado" : ""}:</span>` : '<span class="ac-wmsg ok">Clique num poço para excluí-lo do cálculo (clique de novo para incluir):</span>'}
+          ${g.warn && !(g.mean > 0) ? `<span class="ac-wmsg">⚠ A média deste grupo, depois de descontar o blank, ficou zero ou negativa: o CV não pode ser calculado. Confira os poços do grupo e os do blank:</span>` : g.warn ? `<span class="ac-wmsg">⚠ CV de ${nf(g.cv * 100, 1)} %, acima do limite de ${nf(res.cvmax, 0)} %. Confira e exclua os poços discrepantes${g.sus !== null ? " — o mais afastado está destacado" : ""}:</span>` : '<span class="ac-wmsg ok">Clique num poço para excluí-lo do cálculo (clique de novo para incluir):</span>'}
           <div class="ac-chips">${chips}</div></td></tr>` : ""}`;
     }).join("") + blankRow(a, res, true);
     const st = res.stats;
